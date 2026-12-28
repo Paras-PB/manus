@@ -67,6 +67,26 @@ def letter(i):
     return (letter(i//26-1) if i>=26 else "")+chr(65+i%26)
 
 
+def measures(tiles):
+    # Descriptive statistics only. These are independent of the learned encoder.
+    import cv2
+    mask = tiles>110
+    histogram = np.zeros(12)
+    gaps = []
+    for t,m in zip(tiles,mask):
+        x = cv2.Sobel(t,cv2.CV_32F,1,0)
+        y = cv2.Sobel(t,cv2.CV_32F,0,1)
+        direction = (np.arctan2(y,x)+np.pi/2)%np.pi
+        histogram += np.histogram(direction,12,(0,np.pi),weights=np.hypot(x,y))[0]
+        for line in m[::4]:
+            ids = np.flatnonzero(line)
+            spaces = np.diff(ids)-1
+            gaps.extend(spaces[(spaces>=2)&(spaces<40)])
+    angle = (histogram.argmax()+.5)*15
+    gap = f"{np.median(gaps):.1f} px" if gaps else "unavailable"
+    return f"Dominant edge tangent {angle:.1f}° · median horizontal ink gap {gap}"
+
+
 def strip(tiles):
     # Show six evenly distributed crops in spatial reading order.
     a = tiles[np.linspace(0,len(tiles)-1,6).astype(int)]
@@ -92,7 +112,7 @@ if files and st.button("Read manuscript",type="primary"):
             except ValueError as e:
                 st.error(f"{name} · {e}. Remove this page or supply a clearer crop.")
                 st.stop()
-            items.append((name,encode(model,tile),strip(tile)))
+            items.append((name,encode(model,tile),strip(tile),measures(tile)))
     except Exception as e:
         st.error(f"Could not read file. {e}")
         st.stop()
@@ -137,10 +157,11 @@ for col,j in zip(st.columns(2),[i-1,i]):
     col.subheader(f"Page {j+1}  ·  {letter(int(labels[j]))}")
     col.image(items[j][2],use_container_width=True)
     col.text(items[j][0])
+    col.caption(items[j][3])
 st.write(f"Boundary score **{signal[i]:.3f}**   /   direct cosine distance **{1-z[i]@z[i-1]:.3f}**")
 st.caption("Higher scores indicate greater differences. The score combines the adjacent distance "
            "and the median across nearby pages. It is not a probability. Crops show normalized "
-           "writing, with no assertion that a particular stroke caused the result.")
+           "writing. Edge angle and gaps describe the image, including gaps inside letters. They do not explain the network's decision.")
 st.warning("Group letters are local hypotheses. Changes in script, ink, image quality or layout "
            "may also produce a boundary. A recurring letter suggests visual similarity only.")
 output = io.StringIO()

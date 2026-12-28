@@ -5,6 +5,7 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 from dataset import manifest
+from audit import audit
 from encoder import Manus, cache_page, encode, augment, VERSION
 from decision import pairs, calibrate, report, sequences
 
@@ -103,6 +104,8 @@ def train(args):
                   same_book={b:report(*pairs(held,z,b),threshold)
                              for b in sorted({r["book"] for r in held})},
                   artificial_sequences=sequences(held,z,threshold))
+    if args.audit:
+        result["scan_stress"] = audit(model,held,z,threshold)
     (out/"metrics.json").write_text(json.dumps(result,indent=2))
     print(json.dumps(result,indent=2))
 
@@ -114,6 +117,7 @@ if __name__=="__main__":
     parser.add_argument("--steps",type=int,default=2500)
     parser.add_argument("--every",type=int,default=125)
     parser.add_argument("--seed",type=int,default=42)
+    parser.add_argument("--audit",action="store_true")
     args = parser.parse_args()
     if min(args.steps,args.every)<1:
         parser.error("Steps and evaluation interval must be positive")
