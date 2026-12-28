@@ -1,0 +1,22 @@
+{
+  "local": {
+    "exact_ABA": 41,
+    "sequences": 56,
+    "true_boundaries": 102,
+    "false_flags": 5,
+    "misses": 10,
+    "exact_f1": 0.9315068493150684,
+    "quiet_controls": 7,
+    "controls": 8
+  },
+  "sustained": {
+    "exact_ABA": 38,
+    "sequences": 56,
+    "true_boundaries": 94,
+    "false_flags": 4,
+    "misses": 18,
+    "exact_f1": 0.8952380952380953,
+    "quiet_controls": 7,
+    "controls": 8
+  }
+}

@@ -97,3 +97,49 @@ def sequences(rows,z,threshold,seed=92):
                              exact_ABA=returns/100, controls=controls,
                              unchanged=clean/controls if controls else None)
     return results
+
+
+def sustained(z, threshold, minimum=2):
+    """Minimize within-run squared error plus a cost per new segment.
+
+    The noise estimate comes from adjacent pages in this volume. The fixed floor
+    charges the gain from separating two minimum-length runs at the pair cutoff.
+    This is exploratory, with no probability interpretation.
+    """
+    x = np.asarray(z, dtype=np.float64)
+    n = len(x)
+    if minimum<1 or n<minimum:
+        raise ValueError("Invalid minimum run")
+    prefix = np.vstack((np.zeros(x.shape[1]), x.cumsum(0)))
+    norm = np.r_[0., np.cumsum(np.einsum("ij,ij->i",x,x))]
+    displacements = np.diff(x,axis=0)
+    noise = np.median(np.sum(displacements**2,axis=1)) if n>1 else 0.
+    cost = max(threshold*minimum, noise*np.log(max(n,2)))
+    best,prev = np.full(n+1,np.inf),np.zeros(n+1,dtype=int)
+    best[0] = -cost
+    for stop in range(minimum,n+1):
+        start = np.arange(stop-minimum+1)
+        sums = prefix[stop]-prefix[start]
+        within = norm[stop]-norm[start]-np.einsum("ij,ij->i",sums,sums)/(stop-start)
+        objective = best[start]+within+cost
+        prev[stop] = objective.argmin()
+        best[stop] = objective[prev[stop]]
+    ends = [n]
+    while ends[-1]:
+        ends.append(prev[ends[-1]])
+    ends.reverse()
+    labels = np.empty(n,dtype=int)
+    groups = []
+    for a,b in zip(ends,ends[1:]):
+        # Average cross-page cosine distance factorizes into a dot of group means.
+        mean = (prefix[b]-prefix[a])/(b-a)
+        d = [1-mean@(total/count) for total,count in groups]
+        if not d or min(d)>threshold:
+            k = len(groups)
+            groups.append((np.zeros_like(mean),0))
+        else:
+            k = int(np.argmin(d))
+        total,count = groups[k]
+        groups[k] = (total+mean*(b-a),count+b-a)
+        labels[a:b] = k
+    return labels

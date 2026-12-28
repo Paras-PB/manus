@@ -6,6 +6,9 @@
     "default_flags": [
       "172v"
     ],
+    "sustained_flags": [
+      "172v"
+    ],
     "strongest": "172v",
     "permutation_tail": 0.001
   },
@@ -178,12 +181,20 @@
       "183r",
       "184r"
     ],
+    "sustained_flags": [
+      "163v",
+      "172v"
+    ],
     "strongest": "172v",
     "permutation_tail": 0.001
   },
   "first_only": {
     "pages": 33,
     "default_flags": [
+      "159v",
+      "163v"
+    ],
+    "sustained_flags": [
       "159v",
       "163v"
     ],
@@ -198,6 +209,7 @@
       "183r",
       "184r"
     ],
+    "sustained_flags": [],
     "strongest": "183r",
     "permutation_tail": 0.663
   },

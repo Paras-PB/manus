@@ -7,7 +7,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from decision import scan
+from decision import scan, sustained
 from encoder import Manus, encode, patches
 from fingerprint import contour, strongest
 from study import leaves
@@ -40,10 +40,12 @@ def evaluate(folder, out):
         names = pages[start:end]
         x = z[start:end]
         pred,signal = scan(x,state["threshold"])
+        smooth = sustained(x,state["threshold"])
         best = strongest(x)
         results[label] = dict(
             pages=len(names),
             default_flags=[names[i+1] for i in np.flatnonzero(np.diff(pred))],
+            sustained_flags=[names[i+1] for i in np.flatnonzero(np.diff(smooth))],
             strongest=names[best["index"]],permutation_tail=best["permutation_tail"])
         if label=="original":
             results["trace"] = [dict(folio=p,signal=float(s),group=int(g),margin=m)
