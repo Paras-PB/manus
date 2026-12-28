@@ -43,6 +43,10 @@ def train(args):
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     rows = manifest(args.csv)
+    targets = {r.get("target","writer") for r in rows}
+    if len(targets)!=1 or not targets <= {"book","writer"}:
+        raise ValueError("Use a single label type per run")
+    target_type = targets.pop()
     out = Path(args.out)
     out.mkdir(exist_ok=False,parents=True)
     shutil.copyfile(args.csv,out/"split.csv")
@@ -94,16 +98,18 @@ def train(args):
                 print(json.dumps(record),file=f)
             if ba>best:
                 best = ba
-                torch.save(dict(model=model.state_dict(),version=VERSION,**record),out/"best.pt")
+                torch.save(dict(model=model.state_dict(),version=VERSION,target=target_type,**record),out/"best.pt")
     ck = torch.load(out/"best.pt",map_location="cpu",weights_only=True)
     model.load_state_dict(ck["model"])
     threshold = ck["threshold"]
     z = embeddings(model,held)
-    result = dict(config=vars(args),best_step=ck["step"],validation=best,
+    result = dict(target=target_type,config=vars(args),best_step=ck["step"],validation=best,
                   threshold=threshold,test=report(*pairs(held,z),threshold),
                   same_book={b:report(*pairs(held,z,b),threshold)
                              for b in sorted({r["book"] for r in held})},
                   artificial_sequences=sequences(held,z,threshold))
+    if target_type=="book":
+        del result["same_book"],result["artificial_sequences"]
     if args.audit:
         result["scan_stress"] = audit(model,held,z,threshold)
     (out/"metrics.json").write_text(json.dumps(result,indent=2))

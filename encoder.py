@@ -73,8 +73,11 @@ class Manus(nn.Module):
     def __init__(self):
         super().__init__()
         self.features = nn.Sequential(
-            block(1,24,2),block(24,48,2),block(48,64,2),block(64,96,1),
-            block(96,128,2),block(128,160,1),block(160,160,1))
+            # A learned bank of overlapping 6-pixel filters keeps fine strokes
+            # visible while reducing spatial cost early in the network.
+            nn.Conv2d(1,32,6,4,1,bias=False), nn.BatchNorm2d(32), nn.SiLU(),
+            block(32,48,2), block(48,80,2), block(80,128,2),
+            block(128,160,1), block(160,160,1))
         self.projection = nn.Sequential(nn.LayerNorm(320), nn.Linear(320,128,bias=False))
 
     def forward(self, x):
