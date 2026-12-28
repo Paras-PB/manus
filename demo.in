@@ -1,0 +1,80 @@
+<div id="manus-sim">
+<style>
+#manus-sim .samples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
+#manus-sim canvas{width:100%;display:block;background:color-mix(in srgb,currentColor 5%,transparent);border-radius:5px;margin-top:5px}
+#manus-sim .trace{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:3px;padding:12px 0}
+#manus-sim .trace span{text-align:center;font-size:12px}
+#manus-sim .track{height:58px;display:flex;align-items:end;background:color-mix(in srgb,currentColor 6%,transparent)}
+#manus-sim .trace b{width:100%;display:block}
+#manus-sim .current{text-decoration:underline;font-weight:700}
+@media(max-width:460px){#manus-sim .samples{grid-template-columns:1fr}}
+</style>
+<div class="text-small">Change score by incoming page · synthetic hands</div>
+<div class="trace" role="img"></div>
+<div class="viz-controls">
+<label class="form-label">Compare pages
+<select class="form-select"></select></label>
+<button class="btn" type="button">Next detected change</button>
+</div>
+<div class="samples">
+<div><span></span><canvas width="384" height="256"></canvas></div>
+<div><span></span><canvas width="384" height="256"></canvas></div>
+</div>
+<div class="tabular-nums" aria-live="polite"></div>
+<script>
+(()=>{
+/*MODEL*/
+function sequence(model,seed){
+ const r=random(seed),A=pen(r),B=pen(r);
+ const images=Array.from({length:12},(_,i)=>render(i>=4&&i<8?B:A,r));
+ const f=images.map(describe);
+ const values=f.slice(1).map((v,i)=>score(model,v,f[i]));
+ return {images,values};
+}
+const root=document.getElementById("manus-sim");
+const select=root.querySelector("select"), trace=root.querySelector(".trace");
+const {images,values}=sequence(weights,1234);
+const changes=values.map((p,i)=>p>=.5?i:-1).filter(i=>i>=0);
+trace.setAttribute("aria-label","Predicted changes on pages "+changes.map(i=>i+2).join(", "));
+values.forEach((v,i)=>{
+ const span=document.createElement("span");
+ const bar=document.createElement("div");bar.className="track";
+ const mark=document.createElement("b");
+ mark.style.height=Math.max(2,v*100)+"%";
+ mark.style.background=v>=.5?"var(--viz-series-2, DarkOrange)":"var(--viz-series-1, Teal)";
+ bar.append(mark);span.append(bar,String(i+2));trace.append(span);
+ const opt=document.createElement("option");
+ opt.value=i;opt.textContent=(i+1)+" → "+(i+2)+(v>=.5?"  ·  change":"");
+ select.append(opt);
+});
+function paint(i,save){
+ if(!Number.isInteger(i)||i<0||i>=values.length)i=changes[0]??0;
+ select.value=i;
+ Array.from(trace.children).forEach((s,j)=>s.className=i===j?"current":"");
+ root.querySelectorAll("canvas").forEach((c,j)=>{
+   const {im,w,h}=images[i+j],ctx=c.getContext("2d");
+   ctx.clearRect(0,0,w,h);
+   ctx.fillStyle=getComputedStyle(root).color;
+   ctx.fillRect(0,0,w,h);
+   const data=ctx.getImageData(0,0,w,h);
+   im.forEach((a,k)=>data.data[k*4+3]=a);
+   ctx.putImageData(data,0,0);
+   c.previousElementSibling.textContent="Page "+(i+j+1)+" · source "+(i+j>=4&&i+j<8?"B":"A");
+ });
+ root.querySelector("[aria-live]").textContent=(values[i]>=.5?"Possible handover":"Same hand favored")+"   ·   "+values[i].toFixed(4);
+ if(save&&window.openai?.setWidgetState)
+   window.openai.setWidgetState({modelContent:{pair:i},privateContent:null}).catch(()=>{});
+}
+select.onchange=()=>paint(+select.value,true);
+const btn=root.querySelector("button");
+btn.disabled=!changes.length;
+btn.onclick=()=>paint(changes.find(j=>j>+select.value)??changes[0],true);
+paint(window.openai?.widgetState?.modelContent?.pair,false);
+window.addEventListener("openai:set_globals",e=>{
+ const st=e.detail?.globals?.widgetState;
+ if(st)paint(st.modelContent?.pair,false);
+});
+window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change",()=>paint(+select.value,false));
+})();
+</script>
+</div>
