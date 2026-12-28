@@ -9,20 +9,24 @@ from PIL import Image
 from encoder import Manus, VERSION, encode, patches
 from decision import scan
 
+import json
+from fingerprint import contour, fit_reference, strongest
+
 st.set_page_config(page_title="Manus | Handwriting study",layout="wide")
 st.markdown("""<style>
-.block-container{max-width:1150px;padding-top:3rem}
-h1,h2,h3{font-family:Georgia,serif!important;letter-spacing:-.025em}
-h1{font-size:3.9rem!important}
+.block-container{max-width:1060px;padding:3.4rem 2rem}
+h1,h2,h3{font-family:Georgia,serif!important;font-weight:400!important}
+h1{font-size:3.65rem!important;letter-spacing:-.04em;padding:0!important}
+.kicker{font-size:.7rem;color:#8d4529;letter-spacing:.16em;font-weight:700}
+.band{display:flex;gap:3px;overflow:hidden;border-radius:5px;margin:.45rem 0}
+.band span{line-height:2.7rem;color:white;text-align:center;overflow:hidden;white-space:nowrap}
+@media(max-width:580px){.block-container{padding:3.4rem 1rem}h1{font-size:3rem!important}}
 </style>""",unsafe_allow_html=True)
-st.caption("MANUS   /   MANUSCRIPT LABORATORY")
-st.title("Whose hand?")
-st.write("Locate possible changes in handwriting, then inspect the strokes on either side.")
-path = Path(os.getenv("MANUS_MODEL","runs/first/best.pt"))
-if not path.is_file():
-    st.warning(f"Train a manuscript checkpoint first. Looking for {path}.")
-    st.code("python train.py labels.csv")
-    st.stop()
+st.markdown('<div class="kicker">DIGITAL PALAEOGRAPHY &nbsp; / &nbsp; HANDWRITING STUDY</div>',unsafe_allow_html=True)
+st.title("Manus")
+mode = st.radio("Study",["Sample pages","Your scans","Beowulf study"],horizontal=True,
+                label_visibility="collapsed")
+palette = ["#185c59","#a4422c","#574077","#795419","#254b81","#952f59"]
 
 
 @st.cache_resource
@@ -32,7 +36,7 @@ def restore(filename,stamp):
         raise ValueError("Preprocessing version mismatch")
     model = Manus()
     model.load_state_dict(state["model"])
-    return model.eval(),state["threshold"]
+    return model.eval(),state["threshold"],state.get("target","writer")
 
 
 def order(file):
@@ -93,80 +97,196 @@ def strip(tiles):
     return 255-np.vstack([np.hstack(a[:3]),np.hstack(a[3:])])
 
 
+def band(labels):
+    cuts = (np.flatnonzero(np.diff(labels))+1).tolist()
+    starts,ends = [0]+cuts,cuts+[len(labels)]
+    bar = ""
+    for a,b in zip(starts,ends):
+        k = int(labels[a])
+        bar += (f'<span title="Group {letter(k)}, pages {a+1}–{b}" '
+                f'style="flex:{b-a};background:{palette[k%len(palette)]}">{letter(k)}</span>')
+    st.markdown('<div class="band">'+bar+'</div>',unsafe_allow_html=True)
+    return cuts
+
+
+def case_study():
+    data = json.loads(Path("results/robustness.json").read_text())
+    trace = data["trace"]
+    st.subheader("Two hands in Beowulf")
+    st.write("The edition places the change on line 3 of **172v** (British Library 175v). "
+             "The frozen CNN flagged this page once in a sequence of 26 sides. "
+             "It had never trained on this book.")
+    band(np.array([r["group"] for r in trace]))
+    st.caption("166r – 172r   ·   Group A　 /　 172v – 178v   ·   Group B")
+    idx = st.select_slider("Inspect a folio",range(len(trace)),value=13,
+                           format_func=lambda i:trace[i]["folio"])
+    r = trace[idx]
+    for col,label,value in zip(st.columns(3),["Folio","Boundary score","Reference match"],
+         [r["folio"],f'{r["signal"]:.3f}' if idx else "—","A" if r["margin"]<0 else "B"]):
+        col.metric(label,value)
+    st.caption(f'Pair threshold {data["threshold"]:.3f}. The grouping step can merge a jump back '
+               'into the preceding group. The reference match uses a separate classifier fitted '
+               'to 12 other pages per hand.')
+    st.subheader("Where the model struggled")
+    st.write("On 56 sides the strongest split still fell at 172v. The timeline also suggested "
+             "six changes inside single-hand sections. The two-hand classifier matched 54 of "
+             "54 single-hand test pages using labelled references. This one volume cannot "
+             "establish accuracy on other books.")
+    st.table([{"Range":name,"Sides":data[k]["pages"],"Flagged incoming folios":
+               ", ".join(data[k]["default_flags"]) or "None"} for k,name in
+              [("original","Original"),("extended","Extended"),
+               ("first_only","First hand"),("second_only","Second hand")]])
+    st.caption("Saved measurements from Electronic Beowulf, fifth edition, Kevin Kiernan and "
+               "Ionut Emil Iacob. The British Library Board holds the daylight image rights.")
+    st.link_button("Open Electronic Beowulf ↗","https://ebeowulf.uky.edu/eBeowulf/CD/main.html")
+
+
+def describe_page(name,tile,model,reference):
+    code = encode(model,tile)
+    match = None
+    if reference is not None:
+        w,b = reference
+        match = float(np.r_[code,contour(tile)]@w+b)
+    return name,code,strip(tile),measures(tile),match
+
+
+@st.cache_data
+def example(filename,stamp):
+    net,_,_ = restore(filename,stamp)
+    with np.load("models/example.npz") as data:
+        return [describe_page(name,t,net,None) for name,t in zip(data["names"],data["tiles"])]
+
+
 def clear():
     st.session_state.pop("study",None)
 
 
-model,base = restore(str(path),path.stat().st_mtime_ns)
-files = st.file_uploader("Choose scans or PDF volumes in natural filename order",
-    type=["pdf","png","jpg","jpeg","tif","tiff"],accept_multiple_files=True,on_change=clear)
-if files and st.button("Read manuscript",type="primary"):
-    clear()
-    items = []
-    status = st.empty()
-    try:
+def reference_model(groups,model):
+    examples = []
+    for files in groups:
+        current = []
         for name,image in pages(files):
-            status.text(f"Reading page {len(items)+1}  |  {name}")
-            try:
-                tile = patches(image)
-            except ValueError as e:
-                st.error(f"{name} · {e}. Remove this page or supply a clearer crop.")
-                st.stop()
-            items.append((name,encode(model,tile),strip(tile),measures(tile)))
-    except Exception as e:
-        st.error(f"Could not read file. {e}")
-        st.stop()
-    status.empty()
-    if len(items)<2:
-        st.info("Add a second page to compare handwriting.")
-    else:
-        st.session_state.study = items
+            tile = patches(image)
+            current.append(np.r_[encode(model,tile),contour(tile)])
+        examples.append(current)
+    if len(examples[0])!=len(examples[1]) or len(examples[0])<2:
+        raise ValueError("Supply an equal number of pages per hand, two or more each.")
+    x = np.vstack(examples)
+    y = np.repeat([0,1],len(examples[0]))
+    scales = np.concatenate([np.full(a.shape[1],max(np.linalg.norm(a-a.mean(0)),1e-8))
+                             for a in (x[:,:128],x[:,128:])])
+    w,b = fit_reference(x/scales,y)
+    return w/scales,b
 
-if "study" not in st.session_state:
+
+def upload(model):
+    exts = ["pdf","png","jpg","jpeg","tif","tiff"]
+    files = st.file_uploader("Choose scans or PDFs in natural filename order",
+                             type=exts,accept_multiple_files=True,on_change=clear)
+    with st.expander("Optional · Compare two known hands"):
+        st.write("Add equally sized sets of separate reference pages. Use at least two per hand. "
+                 "Every target page will be assigned to the nearer of these two hands, even "
+                 "if a third hand is present.")
+        refs = [col.file_uploader("Hand "+c,type=exts,accept_multiple_files=True,on_change=clear)
+                for col,c in zip(st.columns(2),"AB")]
+    if files and st.button("Read manuscript",type="primary"):
+        clear()
+        status = st.empty()
+        items = []
+        try:
+            reference = None
+            if any(refs):
+                status.text("Learning from references…")
+                reference = reference_model(refs,model)
+            for name,image in pages(files):
+                status.text(f"Reading page {len(items)+1}  ·  {name}")
+                try:
+                    tile = patches(image)
+                except ValueError as e:
+                    raise ValueError(f"{name} · {e}. Remove this page or supply a clearer crop.") from e
+                items.append(describe_page(name,tile,model,reference))
+        except Exception as error:
+            st.error(f"Could not analyze the scans. {error}")
+            st.stop()
+        finally:
+            status.empty()
+        if len(items)<2:
+            st.info("Add a second page to compare handwriting.")
+        else:
+            st.session_state.study = items
+    if "study" not in st.session_state:
+        st.stop()
+    return st.session_state.study
+
+
+if mode=="Beowulf study":
+    case_study()
     st.stop()
-items = st.session_state.study
+
+default = "runs/first/best.pt" if Path("runs/first/best.pt").is_file() else "models/catmus.pt"
+path = Path("models/catmus.pt" if mode=="Sample pages" else os.getenv("MANUS_MODEL",default))
+if not path.is_file():
+    st.error(f"Could not find {path}. Check MANUS_MODEL.")
+    st.stop()
+stamp = path.stat().st_mtime_ns
+model,base,target = restore(str(path),stamp)
+if mode=="Sample pages":
+    st.write("Eight pages from two medieval books, arranged to switch at pages 3 and 7. "
+             "Compare the normalized writing on either side of each transition.")
+    items = example(str(path),stamp)
+else:
+    st.write("Use one page per image or PDF page. Processing stays on the machine running Manus.")
+    items = upload(model)
+
 n = len(items)
-z = np.stack([i[1] for i in items])
-left,right = st.columns(2)
-factor = left.slider("Threshold multiplier",.5,1.5,1.,.05,
-    help="Above 1 requires more evidence of change. Only 1 uses the validation threshold.")
-minimum = right.slider("Minimum run in pages",1,8,min(2,n//2))
+z = np.stack([row[1] for row in items])
+with st.expander("Detection settings"):
+    factor = st.slider("Threshold multiplier",.5,1.5,1.,.05,
+                       help="Higher values require a larger difference.")
+    minimum = st.slider("Minimum run in pages",1,min(n//2,8),2) if n>=4 else 1
 limit = base*factor
 labels,signal = scan(z,limit,minimum)
-cuts = (np.flatnonzero(np.diff(labels))+1).tolist()
-palette = ["#185c59","#a4422c","#574077","#795419","#254b81","#952f59"]
-st.subheader("Handwriting timeline")
-st.caption(f"{n} pages   /   {len(cuts)} candidate changes   /   "
-           f"{len(set(labels))} provisional groups   /   threshold {limit:.3f}")
-starts = [0]+cuts
-bar = ""
-for a,b in zip(starts,cuts+[n]):
-    k = int(labels[a])
-    bar += (f'<div title="Group {letter(k)}, pages {a+1}–{b}" style="flex:{b-a};'
-            f'background:{palette[k%len(palette)]};color:white;overflow:hidden;'
-            f'text-align:center;line-height:3rem">{letter(k)}</div>')
-st.markdown('<div style="display:flex;gap:2px;border-radius:6px;overflow:hidden">'+bar+'</div>',
-            unsafe_allow_html=True)
-st.caption("  ·  ".join(f"{letter(int(labels[a]))}   pp. {a+1}–{b}" for a,b in zip(starts,cuts+[n])))
+known = items[0][4] is not None
+if known:
+    st.caption("CNN groups and reference matches are independent. The timeline shows CNN groups.")
+cuts = band(labels)
+st.caption("  ·  ".join(f"{letter(int(labels[a]))}   pp. {a+1}–{b}"
+                        for a,b in zip([0]+cuts,cuts+[n])))
+if target=="book":
+    st.caption("CATMuS model · trained to compare books. A change can reflect ink, layout or "
+               "image quality. Group letters are visual hypotheses.")
 if not cuts:
-    st.info("No candidate transition at these settings. Inspect any adjacent pages below.")
+    st.info("No transition flagged with these settings. Inspect any adjacent pair below.")
 options = cuts+[i for i in range(1,n) if i not in cuts]
-i = st.selectbox("Compare pages",options,format_func=lambda i:
-                 f"{i} → {i+1}"+("   •   possible handover" if i in cuts else ""))
+i = st.selectbox("Compare adjacent pages",options,format_func=lambda j:
+                 f"{j} → {j+1}"+("   ·   flagged" if j in cuts else ""))
 for col,j in zip(st.columns(2),[i-1,i]):
+    name,_,image,stats,margin = items[j]
     col.subheader(f"Page {j+1}  ·  {letter(int(labels[j]))}")
-    col.image(items[j][2],use_container_width=True)
-    col.text(items[j][0])
-    col.caption(items[j][3])
-st.write(f"Boundary score **{signal[i]:.3f}**   /   direct cosine distance **{1-z[i]@z[i-1]:.3f}**")
-st.caption("Higher scores indicate greater differences. The score combines the adjacent distance "
-           "and the median across nearby pages. It is not a probability. Crops show normalized "
-           "writing. Edge angle and gaps describe the image, including gaps inside letters. They do not explain the network's decision.")
-st.warning("Group letters are local hypotheses. Changes in script, ink, image quality or layout "
-           "may also produce a boundary. A recurring letter suggests visual similarity only.")
+    col.image(image,width="stretch")
+    col.caption(stats)
+    if known:
+        col.write("Reference match **"+("B" if margin>0 else "A")+"**")
+    col.text(name.replace("data/train/paris-bnf-","BnF · "))
+st.write(f"Boundary score **{signal[i]:.3f}**　 /　 threshold **{limit:.3f}**")
+st.caption("The score combines adjacent and neighborhood distances. Angle and spacing are "
+           "independent measurements of image edges and gaps, including gaps inside letters.")
+if n>=8:
+    if st.button("Locate the strongest single split"):
+        best = strongest(z,permutations=199)
+        st.write(f"If there is one change, the strongest split precedes page **{best['index']+1}**. "
+                 "Even a single hand can produce a strongest split.")
+if known:
+    st.subheader("Reference classification")
+    band(np.array([int(r[4]>0) for r in items]))
 output = io.StringIO()
 writer = csv.writer(output)
-writer.writerow(["page","group","boundary_score","threshold","candidate","minimum_run"])
-for i in range(n):
-    writer.writerow([i+1,letter(int(labels[i])),float(signal[i]) if i else "",limit,i in cuts,minimum])
+writer.writerow(["page","group","boundary_score","threshold","candidate","minimum_run","reference"])
+for j in range(n):
+    writer.writerow([j+1,letter(int(labels[j])),float(signal[j]) if j else "",limit,j in cuts,minimum,
+                     ("B" if items[j][4]>0 else "A") if known else ""])
 st.download_button("Export timeline",output.getvalue(),"manus.csv","text/csv")
+if mode=="Sample pages":
+    st.caption("Normalized excerpts from BnF Espagnol 256 and NAF 6213 via "
+               "[CATMuS Medieval Segmentation](https://huggingface.co/datasets/CATMuS/medieval-segmentation), "
+               "Clérice et al. (2024) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).")
