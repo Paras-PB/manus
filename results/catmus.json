@@ -1,0 +1,44 @@
+{
+  "target": "book",
+  "config": {
+    "csv": "catmus.csv",
+    "out": "runs/catmus",
+    "steps": 500,
+    "every": 50,
+    "seed": 42,
+    "audit": true
+  },
+  "best_step": 450,
+  "validation": 0.9528571428571428,
+  "threshold": 0.1437896192073822,
+  "test": {
+    "same_pairs": 80,
+    "different_pairs": 700,
+    "auc": 0.9345714285714285,
+    "balanced_accuracy": 0.8601785714285715,
+    "false_switch_rate": 0.2125,
+    "missed_change_rate": 0.06714285714285714
+  },
+  "scan_stress": {
+    "total": 40,
+    "failed_preprocessing": 0,
+    "original": {
+      "same_pairs": 80,
+      "different_pairs": 700,
+      "auc": 0.9345714285714285,
+      "balanced_accuracy": 0.8601785714285715,
+      "false_switch_rate": 0.2125,
+      "missed_change_rate": 0.06714285714285714
+    },
+    "one_page_altered": {
+      "same_pairs": 160,
+      "different_pairs": 1400,
+      "auc": 0.9310178571428571,
+      "balanced_accuracy": 0.8664285714285714,
+      "false_switch_rate": 0.2,
+      "missed_change_rate": 0.06714285714285714
+    },
+    "decision_flip_rate": 0.04871794871794872,
+    "median_self_distance": 0.014006733894348145
+  }
+}
