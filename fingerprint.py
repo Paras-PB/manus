@@ -75,3 +75,13 @@ def fit_reference(x,y):
     penalty = max(np.trace(gram)/len(y),1e-8)
     weights = delta.T@np.linalg.solve(gram+penalty*np.eye(len(y)),2*y-1)
     return weights, float(-center@weights)
+
+
+def fit_combined(codes, contours, labels):
+    """Train a linear readout in the original feature coordinates."""
+    scales = []
+    for view in (codes,contours):
+        radius = max(np.linalg.norm(view-view.mean(0)),1e-8)
+        scales.extend([radius]*view.shape[1])
+    w,b = fit_reference(np.hstack([codes,contours])/scales,labels)
+    return w/scales,b

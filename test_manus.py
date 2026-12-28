@@ -50,5 +50,37 @@ class TestManus(unittest.TestCase):
         self.assertTrue(all(torch.isfinite(p.grad).all() for p in m.parameters()))
 
 
+
+
+
+class TestExperiments(unittest.TestCase):
+    def test_sustained_and_strongest(self):
+        from decision import sustained
+        from fingerprint import strongest
+        x = np.eye(2)[[0]*6+[1]*6+[0]*6]
+        np.testing.assert_array_equal(sustained(x,.25),[0]*6+[1]*6+[0]*6)
+        np.testing.assert_array_equal(sustained(x[:6],.25),np.zeros(6))
+        self.assertEqual(strongest(x[:12],permutations=10)["index"],6)
+
+    def test_reference_fit(self):
+        from fingerprint import fit_combined
+        x = np.eye(2)[[0,0,1,1]]
+        w,b = fit_combined(x,10*x,np.array([0,0,1,1]))
+        np.testing.assert_array_equal((np.hstack([x,10*x])@w+b)>0,[0,0,1,1])
+        with self.assertRaises(ValueError):
+            fit_combined(x,x,np.array([0,1,1,1]))
+
+    def test_bundled_example(self):
+        from encoder import encode
+        state = torch.load("models/catmus.pt",weights_only=True,map_location="cpu")
+        self.assertEqual(state["target"],"book")
+        net = Manus()
+        net.load_state_dict(state["model"])
+        net.eval()
+        with np.load("models/example.npz") as pages:
+            z = np.stack([encode(net,t) for t in pages["tiles"]])
+        np.testing.assert_array_equal(scan(z,state["threshold"])[0],[0,0,1,1,1,1,0,0])
+
+
 if __name__=="__main__":
     unittest.main()

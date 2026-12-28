@@ -9,7 +9,7 @@ from PIL import Image
 
 from encoder import Manus, VERSION, patches, encode
 from decision import pairs, report, scan
-from fingerprint import contour, fit_reference, fuse, strongest
+from fingerprint import contour, fit_combined, fit_reference, fuse, strongest
 
 
 def leaves(a,b):
@@ -52,9 +52,11 @@ def evaluate(folder,weights,out):
         result["single_change"][name] = best
     out.mkdir(parents=True,exist_ok=True)
     for name,views in [("cnn",[cnn]),("contour",[shape]),("combined",[cnn,shape])]:
-        # Scale each view using only the reference folios.
-        x = np.hstack([a/max(np.linalg.norm(a[n:]-a[n:].mean(0)),1e-8) for a in views])
-        w,b = fit_reference(x[n:],y)
+        x = np.hstack(views)
+        if name=="combined":
+            w,b = fit_combined(cnn[n:],shape[n:],y)
+        else:
+            w,b = fit_reference(x[n:],y)
         margins = x[:n]@w+b
         pred = (margins>0).astype(int)
         result["with_references"][name] = dict(
@@ -62,9 +64,7 @@ def evaluate(folder,weights,out):
             mistakes=[seq[i] for i in ids[pred[ids]!=y]],
             changes=[seq[i+1] for i in np.flatnonzero(np.diff(pred))])
         if name=="combined":
-            # Export a linear readout for the raw concatenation of the two descriptors.
-            scales = np.concatenate([np.full(a.shape[1],max(np.linalg.norm(a[n:]-a[n:].mean(0)),1e-8)) for a in views])
-            np.savez(out/"beowulf.npz",weight=w/scales,bias=b)
+            np.savez(out/"beowulf.npz",weight=w,bias=b)
     print(json.dumps(result,indent=2))
     (out/"beowulf.json").write_text(json.dumps(result,indent=2)+"\n")
 

@@ -7,10 +7,10 @@ import streamlit as st
 import torch
 from PIL import Image
 from encoder import Manus, VERSION, encode, patches
-from decision import scan
+from decision import scan, sustained
 
 import json
-from fingerprint import contour, fit_reference, strongest
+from fingerprint import contour, fit_combined, strongest
 
 st.set_page_config(page_title="Manus | Handwriting study",layout="wide")
 st.markdown("""<style>
@@ -132,6 +132,8 @@ def case_study():
              "six changes inside single-hand sections. The two-hand classifier matched 54 of "
              "54 single-hand test pages using labelled references. This one volume cannot "
              "establish accuracy on other books.")
+    st.caption("An experimental sustained-change detector added after reviewing this case "
+               "flagged 163v and 172v in the longer sequence. This comparison is exploratory.")
     st.table([{"Range":name,"Sides":data[k]["pages"],"Flagged incoming folios":
                ", ".join(data[k]["default_flags"]) or "None"} for k,name in
               [("original","Original"),("extended","Extended"),
@@ -173,10 +175,7 @@ def reference_model(groups,model):
         raise ValueError("Supply an equal number of pages per hand, two or more each.")
     x = np.vstack(examples)
     y = np.repeat([0,1],len(examples[0]))
-    scales = np.concatenate([np.full(a.shape[1],max(np.linalg.norm(a-a.mean(0)),1e-8))
-                             for a in (x[:,:128],x[:,128:])])
-    w,b = fit_reference(x/scales,y)
-    return w/scales,b
+    return fit_combined(x[:,:128],x[:,128:],y)
 
 
 def upload(model):
@@ -241,11 +240,15 @@ else:
 n = len(items)
 z = np.stack([row[1] for row in items])
 with st.expander("Detection settings"):
+    smooth = st.checkbox("Prefer sustained changes",help="Experimental. Compare whole runs and penalize extra boundaries. Short changes may be missed.")
     factor = st.slider("Threshold multiplier",.5,1.5,1.,.05,
                        help="Higher values require a larger difference.")
     minimum = st.slider("Minimum run in pages",1,min(n//2,8),2) if n>=4 else 1
 limit = base*factor
 labels,signal = scan(z,limit,minimum)
+if smooth:
+    labels = sustained(z,limit,minimum)
+    st.caption("Sustained mode uses whole segments for grouping. Scores below still describe local differences.")
 known = items[0][4] is not None
 if known:
     st.caption("CNN groups and reference matches are independent. The timeline shows CNN groups.")
@@ -273,7 +276,7 @@ st.caption("The score combines adjacent and neighborhood distances. Angle and sp
            "independent measurements of image edges and gaps, including gaps inside letters.")
 if n>=8:
     if st.button("Locate the strongest single split"):
-        best = strongest(z,permutations=199)
+        best = strongest(z,permutations=0)
         st.write(f"If there is one change, the strongest split precedes page **{best['index']+1}**. "
                  "Even a single hand can produce a strongest split.")
 if known:
@@ -281,9 +284,9 @@ if known:
     band(np.array([int(r[4]>0) for r in items]))
 output = io.StringIO()
 writer = csv.writer(output)
-writer.writerow(["page","group","boundary_score","threshold","candidate","minimum_run","reference"])
+writer.writerow(["page","group","local_score","threshold","candidate","minimum_run","method","reference"])
 for j in range(n):
-    writer.writerow([j+1,letter(int(labels[j])),float(signal[j]) if j else "",limit,j in cuts,minimum,
+    writer.writerow([j+1,letter(int(labels[j])),float(signal[j]) if j else "",limit,j in cuts,minimum,"sustained" if smooth else "local",
                      ("B" if items[j][4]>0 else "A") if known else ""])
 st.download_button("Export timeline",output.getvalue(),"manus.csv","text/csv")
 if mode=="Sample pages":
