@@ -15,13 +15,13 @@ function render(style,r){
   const scale=1+jitter(.09),lean=style.lean+jitter(.045);
   const pressure=1.45+jitter(.25), phase=r()*8;
   let last;
+  const co=Math.cos(style.nib),si=Math.sin(style.nib);
   function dot(x,y){
     for(let a=Math.floor(y-3);a<=y+3;a++)
       for(let b=Math.floor(x-3);b<=x+3;b++){
         if(a<0||b<0||a>=h||b>=w)continue;
         const u=b-x,v=a-y;
-        const d=Math.hypot(u*Math.cos(style.nib)+v*Math.sin(style.nib),
-                           1.62*(v*Math.cos(style.nib)-u*Math.sin(style.nib)));
+        const d=Math.sqrt((u*co+v*si)**2+(1.62*(v*co-u*si))**2);
         im[a*w+b]=Math.max(im[a*w+b],Math.min(255,Math.max(0,255*(pressure+.5-d))));
       }
   }
@@ -85,4 +85,69 @@ function corpus(seed,writers,pages){
     const p=pen(r);
     return Array.from({length:pages},()=>describe(render(p,r)));
   });
+}
+// Pairwise, symmetric, shared descriptor MLP. High scores favor a change.
+function score(m,a,b,step=0,target=0){
+  const x=a.map((v,i)=>Math.abs(v-b[i])/m.scale[i]-1);
+  const h=m.W.map((row,j)=>{
+    let z=m.b[j];
+    for(let i=0;i<x.length;i++)z+=row[i]*x[i];
+    return Math.tanh(z);
+  });
+  let z=m.c;
+  for(let j=0;j<h.length;j++)z+=m.V[j]*h[j];
+  const p=1/(1+Math.exp(-z));
+  if(step){
+    const g=(p-target)*step;
+    for(let j=0;j<h.length;j++){
+      const d=g*m.V[j]*(1-h[j]**2);
+      for(let i=0;i<x.length;i++)m.W[j][i]-=d*x[i];
+      m.b[j]-=d;m.V[j]-=g*h[j];
+    }
+    m.c-=g;
+  }
+  return p;
+}
+function examples(X,count,seed){
+  const r=random(seed),n=X.length,k=X[0].length;
+  return Array.from({length:count},(_,t)=>{
+    const i=Math.floor(r()*n),j=Math.floor(r()*k);
+    const l=t%2?(i+1+Math.floor(r()*(n-1)))%n:i;
+    const q=(j+1+Math.floor(r()*(k-1)))%k;
+    return [X[i][j],X[l][q],t%2];
+  })
+}
+function test(m,pairs){
+  let right=0,loss=0;
+  for(const [a,b,t] of pairs){
+    const p=score(m,a,b);
+    right+=Number((p>=.5)===!!t);
+    loss-=Math.log(Math.max(1e-9,t?p:1-p));
+  }
+  return {right,total:pairs.length,loss:loss/pairs.length}
+}
+function fit(train,val){
+  const r=random(11),arr=n=>Array.from({length:n},()=>.18*r()-.09);
+  const m={W:Array.from({length:12},()=>arr(32)),b:arr(12),V:arr(12),c:0,
+           scale:Array(32).fill(.0001)};
+  for(const [a,b] of examples(train,2000,14))
+    a.forEach((v,i)=>m.scale[i]+=Math.abs(v-b[i])/2000);
+  let best=Infinity,out;
+  const hold=examples(val,1000,22);
+  for(let epoch=0;epoch<15;epoch++){
+    for(const [a,b,t] of examples(train,2400,70+epoch))
+      score(m,a,b,.017/(1+epoch*.2),t);
+    const stats=test(m,hold);
+    if(stats.loss<best){
+      best=stats.loss;
+      out={weights:JSON.parse(JSON.stringify(m)),epoch:epoch+1,validation:stats};
+    }
+  }
+  return out;
+}
+if(typeof require!=="undefined" && require.main===module){
+  const run=fit(corpus(31,56,6),corpus(37,12,6));
+  run.syntheticTest=test(run.weights,examples(corpus(41,24,6),3000,101));
+  require("fs").writeFileSync("synthetic.json",JSON.stringify(run));
+  console.log(run.epoch,run.validation,run.syntheticTest);
 }
