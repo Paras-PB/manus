@@ -1,0 +1,12 @@
+.venv/
+*.pt
+cache/
+data/
+runs/
+__pycache__/
+*.pyc
+*.csv
+*.zip
+*.pdf
+*.tar*
+.streamlit/secrets.toml
