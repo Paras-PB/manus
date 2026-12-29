@@ -22,3 +22,38 @@ The fixed-cutoff test above has now been scored. It found perfect ordering of th
 Fit the existing ridge classifier to the fast signatures and separately choose the distance cutoff maximizing balanced accuracy over distinct reference pairs. Require four pages per hand for the cutoff and reject duplicate signatures. Fall back to the validation cutoff if the references are uninformative. On the 48 new pages report the original and fast fixed cutoffs, the two fitted fast cutoffs, within-run flags and forced A/B page matches. Do not fit on target pages. Do not join the documents. These controls cannot measure true boundary recall.
 
 Also run an exploratory cross-text check with 144–149 and 185–190 from Beowulf as reference folios (both sides, 12 per hand), using the first four and all 12 sides per hand. The previously scored Alexander and Judith panels are the targets. No test here involves new medieval writers.
+
+## Results with frozen thresholds
+
+Balanced accuracy gives equal weight to the fraction of same-hand pairs kept together and the fraction of different-hand pairs separated. One side can occur in many pairs. The numbers describe these pages, with no claim of statistical independence. Each arrow compares Stroke contours with Fast contours. Median time covers opening a local file, JPEG decoding, normalization and feature extraction on the Linux AMD EPYC worker. Disk cache can be warm. Startup, uploading, PDF rendering and the interface are outside the timing.
+
+| Scans | Pair count | Balanced accuracy | ROC AUC | Same hand called different | Different hands missed | Median ms/page |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Beowulf, 98 sides, development | 4,656 | 89.5% → 96.6% | .956 → .998 | 18.1% → 6.8% | 2.9% → 0% | 153.6 → 35.9 |
+| Alexander and Judith, 24 new sides | 276 | 89.3% → 89.7% | .970 → .964 | 6.8% → 6.1% | 14.6% → 14.6% | 37.0 → 23.2 |
+| Later copies, 48 new sides | 1,128 | 89.2% → 88.2% | 1.000 → 1.000 | 21.6% → 23.6% | 0% → 0% | 42.1 → 23.1 |
+
+Both methods flagged only 172v in the development sequence. The edition places the change on its third line. That mixed side stays in the sequence and is excluded from all pair calculations. Neither method raised a flag in the separate Alexander and Judith runs. Fast contours raised one false flag in transcript A at a134rv. Stroke contours raised none in either transcript. All pages were processed. See [measurements](results/field.json).
+
+## Learning from reference pages
+
+There are two independent outputs. A regularized linear classifier assigns each page to reference A or B. Its output is forced even for an unknown third hand. Separately, the optional reference threshold changes the sensitivity of the timeline. The threshold is fitted only to pair distances among the labelled examples, with no input from target pages. Identical signatures are rejected. With fewer than four examples per hand, a tied or uninformative fit, or an invalid cutoff, the app retains the bundled threshold.
+
+| Targets | References per hand | Fixed fast pair accuracy | With fitted cutoff | Correct forced A/B pages |
+| --- | ---: | ---: | ---: | ---: |
+| Next 48 transcript scans | 4 | 90.9% | 100% | 48/48 |
+| Next 48 transcript scans | 24 | 90.9% | 100% | 48/48 |
+| Alexander and Judith, exploratory | 4 | 89.7% | 89.4% | 24/24 |
+| Alexander and Judith, exploratory | 12 | 89.7% | 85.3% | 24/24 |
+
+The next 48 scans came from the **same two later copies** as their reference pages. Their layouts differ markedly. All fixed and adapted cutoffs kept the two individual control runs quiet. The old Stroke contours baseline scored 91.4% on this follow-up. At the fast fixed cutoff 101 of 552 same-hand pairs were split and all 576 different-hand pairs were separated. With four labelled pages from each copy, raising the threshold from 0.01427 to 0.09907 removed those 101 errors. The direction of change did not transfer to the medieval material, where larger cutoffs missed more real differences. The setting is therefore off by default. See the [reference scores](results/references.json).
+
+## Reproduce
+
+Use local, authorized JPEG scans. Put the two complete sets of 48 transcript pages in a/ and b/ under one folder, with the Alexander and Judith pages in n/ under that same folder. Use the filenames in [panels.json](panels.json). Keep the Beowulf images in a separate folder, named by edition folio such as 172v.jpg. For the full sequence use 129–130, 132–196 and 198, recto and verso. These are the 136 sides listed in the [edition index](https://ebeowulf.uky.edu/eBeowulf/CD/js/json/O.json).
+
+    python field_test.py path/to/panels --beowulf path/to/folios
+    python reference_test.py path/to/panels --beowulf path/to/folios
+    python complete_test.py path/to/folios
+
+The outputs go under runs/ by default. The shipped fast threshold can be rebuilt with python calibrate_fast.py after obtaining the pinned CATMuS validation pages with python catmus.py. To check coverage on the 17 extra CATMuS books, first obtain the 85 scans with python evaluate_modes.py --download and then run python coverage_test.py. The coverage command writes results/coverage.json.

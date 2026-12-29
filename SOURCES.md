@@ -19,6 +19,8 @@ Kevin Kiernan, ed., with Ionut Emil Iacob, software engineer. [Electronic Beowul
 
 The scribe ranges in the edition's search controls place the change at 172v line 3, British Library 175v. Consult the [edition folio index](https://ebeowulf.uky.edu/eBeowulf/CD/js/json/O.json) for the numbering. The saved two-hand classifier and numeric traces are specific to these attributed sections. They do not identify those individuals in other books.
 
+The [fast comparison](FIELD_TEST.md) also uses Alexander’s Letter, Judith and the two later [Thorkelin transcripts](https://ebeowulf.uky.edu/ancillarytexts.html) from Electronic Beowulf. See that report for the page lists, attributions and limitations. Only numerical results and identifiers are bundled from those sources.
+
 ## Uppsala
 
 Mats Dahllöf (2018). [Medieval Book Hand Scribes](https://doi.org/10.5281/zenodo.1202106). Published under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/). No images from this record were used in the bundled weights. Review the record and documentation for applicable research conditions before downloading.

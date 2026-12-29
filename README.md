@@ -5,11 +5,12 @@ Manus locates possible handwriting changes in page scans. It works offline after
 ## Choose a comparison
 
 - **Stroke contours** is the default for your scans. It compares the way ink edges turn at four distances and skips CNN inference unless you supply references. On 28 additional Beowulf pages it scored 87.1% balanced accuracy across page pairs, versus 75.2% for the original CNN.
+- **Fast contours** is available under **Your scans** for full pages at similar magnification. It decodes a smaller grayscale image, uses a non-overlapping grid and skips the CNN. It can lose faint or sparse writing. Select Stroke contours for small crops, sparse scans or large changes in scale.
 - **Combined** is the sample default. A 46-dimensional learned projection combines the final CNN code, four intermediate layers and stroke contours. It scored 91.6% balanced accuracy on 17 additional books. It caught more planted book transitions and raised more false alarms than the original CNN.
 - **Original CNN** reproduces the earlier study. Custom checkpoints use this mode and their own threshold.
-- **Two known hands** fits a separate classifier to your labelled examples using both CNN and contour features. Its A and B labels correspond to the reference sets, independently of timeline letters.
+- **Two known hands** fits a separate classifier to your labelled examples using fast signatures in Fast contours mode and both CNN and contour features otherwise. Its A and B labels correspond to the reference sets, independently of timeline letters.
 
-Switch comparison method before reading your scans. Thresholds are specific to each method. Start with the default and inspect candidate transitions alongside their neighboring pages. The [second-round evaluation](EVALUATION.md) covers all three modes, fresh test panels, limitations, memory and CPU measurements.
+Switch comparison method before reading your scans. Thresholds are specific to each method. Start with the default and inspect candidate transitions alongside their neighboring pages. See the [fast method benchmarks](FIELD_TEST.md) for real manuscript results, transfer to different texts and calibration with known hands. The [second-round evaluation](EVALUATION.md) covers the other three modes and memory usage.
 
 ## Start locally
 
@@ -28,7 +29,7 @@ In Windows PowerShell replace the activation command with `.\.venv\Scripts\Activ
 
 - **Sample pages** compares eight pages from two held-out BnF books. The source changes at pages 3 and 7. Page crops and weights are included.
 - **Your scans** accepts single-page images, multi-frame TIFF and PDF. Files are sorted by natural filename and then by page. Crop spreads first. Use a new session when changing checkpoints. The local model defaults to models/catmus.pt unless runs/first/best.pt or MANUS_MODEL is supplied. Load only trusted weights.
-- **Known hands** accepts two equal sets of reference scans, at least two per hand. Keep these separate from target images. The readout is fitted in memory and forces a binary choice. It cannot reject an unknown third hand. The reference and CNN group letters are independent.
+- **Known hands** accepts two equal sets of reference scans, at least two per hand. Keep these separate from target images. The readout is fitted in memory and forces a binary choice. It cannot reject an unknown third hand. The reference and timeline letters are independent. With Fast contours and four or more examples per hand, Detection settings can optionally use a threshold fitted to the references. Leave this off unless the references are representative. Compare both settings before relying on a boundary. Angles and gaps refer to the six visible crops.
 - **Beowulf study** presents stored numerical results without distributing the British Library scans. See [sources and terms](SOURCES.md).
 
 ## Original CNN and reference study
