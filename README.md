@@ -2,6 +2,8 @@
 
 Manus locates possible handwriting changes in page scans. It works offline after the initial package installation. The bundled 599,232-parameter Siamese CNN was trained from scratch on real medieval pages with book labels. No transcription is required.
 
+For a consistently scanned book, try **Your scans → Fast contours**. In the [136-side Beowulf comparison](FIELD_TEST.md#complete-beowulf-sequence) it found the documented change at 172v with zero extra flags. Median processing time fell from 146.6 to 35.6 ms per page compared with Stroke contours. This book informed resolution selection. Results on other collections were mixed.
+
 ## Choose a comparison
 
 - **Stroke contours** is the default for your scans. It compares the way ink edges turn at four distances and skips CNN inference unless you supply references. On 28 additional Beowulf pages it scored 87.1% balanced accuracy across page pairs, versus 75.2% for the original CNN.

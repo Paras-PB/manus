@@ -1,0 +1,38 @@
+{
+  "total": 85,
+  "scored": 80,
+  "books": 16,
+  "excluded": {
+    "st-gallen-stiftsbibliothek-cod-sang-18/page-001-of-005.jpg": {
+      "fast": "Fewer than six writing regions. Try Stroke contours for small crops"
+    },
+    "st-gallen-stiftsbibliothek-cod-sang-18/page-002-of-005.jpg": {
+      "fast": "Fewer than six writing regions. Try Stroke contours for small crops"
+    },
+    "st-gallen-stiftsbibliothek-cod-sang-18/page-003-of-005.jpg": {
+      "fast": "Fewer than six writing regions. Try Stroke contours for small crops"
+    },
+    "st-gallen-stiftsbibliothek-cod-sang-18/page-004-of-005.jpg": {
+      "fast": "Fewer than six writing regions. Try Stroke contours for small crops"
+    },
+    "st-gallen-stiftsbibliothek-cod-sang-18/page-005-of-005.jpg": {
+      "fast": "Fewer than six writing regions. Try Stroke contours for small crops"
+    }
+  },
+  "original": {
+    "same_pairs": 160,
+    "different_pairs": 3000,
+    "auc": 0.9632916666666667,
+    "balanced_accuracy": 0.883375,
+    "false_switch_rate": 0.20625,
+    "missed_change_rate": 0.027
+  },
+  "fast": {
+    "same_pairs": 160,
+    "different_pairs": 3000,
+    "auc": 0.9188000000000001,
+    "balanced_accuracy": 0.8535416666666666,
+    "false_switch_rate": 0.25625,
+    "missed_change_rate": 0.03666666666666667
+  }
+}

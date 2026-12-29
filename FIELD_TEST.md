@@ -48,6 +48,27 @@ There are two independent outputs. A regularized linear classifier assigns each 
 
 The next 48 scans came from the **same two later copies** as their reference pages. Their layouts differ markedly. All fixed and adapted cutoffs kept the two individual control runs quiet. The old Stroke contours baseline scored 91.4% on this follow-up. At the fast fixed cutoff 101 of 552 same-hand pairs were split and all 576 different-hand pairs were separated. With four labelled pages from each copy, raising the threshold from 0.01427 to 0.09907 removed those 101 errors. The direction of change did not transfer to the medieval material, where larger cutoffs missed more real differences. The setting is therefore off by default. See the [reference scores](results/references.json).
 
+## Complete Beowulf sequence
+
+The [full run](results/complete.json) includes all 136 sides in edition order, with no invented joins or excluded scans. Each method reopens every file. Their order rotates by page. This run used an AMD EPYC 7763 Linux worker with two CPU cores of quota, two Torch threads and one OpenCV thread. Timings include JPEG decoding, page preparation and feature extraction. They exclude interface work, startup and the final timeline calculation. The 135 unmixed sides give 4,795 same-hand pairs and 4,250 different-hand pairs. All four methods found the single documented change on 172v without labelled references.
+
+| Method | Balanced pair accuracy | AUC | Extra local flags | Median ms/page | 90th percentile ms | All 136 sides |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original CNN | 67.5% | .726 | 20 | 157.7 | 240.3 | 23.36 s |
+| Combined | 79.3% | .893 | 10 | 162.9 | 246.2 | 24.16 s |
+| Stroke contours | 87.6% | .938 | 2 | 146.6 | 238.0 | 22.16 s |
+| Fast contours | 96.2% | .997 | 0 | 35.6 | 50.1 | 5.27 s |
+
+The earlier contour method flagged 179r and 181v as well. Its optional sustained detector removed both extras. Fast contours misclassified 316 same-hand and 39 different-hand pairs. Both its local and sustained timelines showed only 172v. The first 98 sides informed the resolution choice. This measures performance on a known manuscript and a single documented switch.
+
+The separate fast A/B readout matched 127/127 target sides with four known examples per hand and 111/111 with 12. These calculations omit the corresponding references and mixed page. They assume the only candidates are these two writers. The published labels operate at the hand level. Physical changes to parchment, ink or the images may correlate with the annotation.
+
+Replaying the [earlier stress test](EVALUATION.md) yielded 200/200 exact A–B–A recoveries and 197/200 quiet controls for Fast contours, versus 137/200 and 147/200 for Stroke contours. These rearrangements reuse 28 scans, 14 of which overlap development. They test constructed switches only.
+
+## Limits on other books
+
+The [coverage check](results/coverage.json) used all 85 external CATMuS images. Fast contours rejected five pages from St. Gallen Cod. Sang. 18 because fewer than six regions passed the coverage tests. Stroke contours accepted all 85. On the same 80 accepted scans across 16 books, balanced **book** pair accuracy fell from 88.3% to 85.4% with Fast contours. Book labels cannot establish a handover. Keep Stroke contours as the more general scan default. Use Fast contours for batches of full, consistently scaled pages. Neither the resolution choice nor this evaluation used the Uppsala writer dataset.
+
 ## Reproduce
 
 Use local, authorized JPEG scans. Put the two complete sets of 48 transcript pages in a/ and b/ under one folder, with the Alexander and Judith pages in n/ under that same folder. Use the filenames in [panels.json](panels.json). Keep the Beowulf images in a separate folder, named by edition folio such as 172v.jpg. For the full sequence use 129–130, 132–196 and 198, recto and verso. These are the 136 sides listed in the [edition index](https://ebeowulf.uky.edu/eBeowulf/CD/js/json/O.json).
