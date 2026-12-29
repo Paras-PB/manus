@@ -11,3 +11,10 @@ __pycache__/
 *.tar*
 .streamlit/secrets.toml
 demo.html
+
+# Local settings and tools
+.env
+.env.*
+*.bundle
+.pytest_cache/
+.DS_Store

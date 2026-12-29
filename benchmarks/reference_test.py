@@ -9,8 +9,8 @@ from PIL import Image
 
 from decision import report, scan
 from fast_contour import fit_known, prepare, signature
-from field_test import load_scans
-from study import leaves
+from benchmarks.field_test import load_scans
+from benchmarks.study import leaves
 
 
 def compare(refs,targets):

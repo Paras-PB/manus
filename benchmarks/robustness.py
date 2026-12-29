@@ -10,7 +10,7 @@ from PIL import Image
 from decision import scan, sustained
 from encoder import Manus, encode, patches
 from fingerprint import contour, strongest
-from study import leaves
+from benchmarks.study import leaves
 
 
 def evaluate(folder, out):

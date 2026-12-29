@@ -11,8 +11,8 @@ from PIL import Image
 from catmus import fetch, ThreadPoolExecutor
 from decision import report, scan
 from encoder import patches
-from sequences import compare
-from study import leaves
+from benchmarks.sequences import compare
+from benchmarks.study import leaves
 from texture import describe, load_encoder, project
 
 

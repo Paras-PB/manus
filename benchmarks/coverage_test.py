@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from decision import report
-from field_test import load_scans
+from benchmarks.field_test import load_scans
 
 
 def run():

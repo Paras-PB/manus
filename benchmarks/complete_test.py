@@ -10,11 +10,11 @@ from PIL import Image
 
 from decision import report, scan, sustained
 from encoder import patches
-from evaluate_modes import switches
+from benchmarks.evaluate_modes import switches
 from fast_contour import prepare, fit_known
 from fingerprint import strongest
 from inference import features, load_metric
-from study import leaves
+from benchmarks.study import leaves
 from texture import load_encoder
 
 

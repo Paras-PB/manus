@@ -11,7 +11,7 @@ from encoder import patches
 from fingerprint import strongest
 from inference import load_metric
 from texture import describe, load_encoder, project
-from study import leaves
+from benchmarks.study import leaves
 
 
 def run(folder):

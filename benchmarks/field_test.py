@@ -11,7 +11,7 @@ from decision import report, scan
 from encoder import patches
 from fast_contour import prepare, signature
 from fingerprint import strongest
-from study import leaves
+from benchmarks.study import leaves
 
 
 def load_scans(paths):
