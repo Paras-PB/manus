@@ -1,0 +1,132 @@
+{
+  "followup": {
+    "pages": 48,
+    "original": {
+      "same_pairs": 552,
+      "different_pairs": 576,
+      "auc": 1.0,
+      "balanced_accuracy": 0.9139492753623188,
+      "false_switch_rate": 0.1721014492753623,
+      "missed_change_rate": 0.0,
+      "threshold": 0.01741546392440796,
+      "unchanged_runs": {
+        "a146v-v-a164v-v": [],
+        "b142r-b152v": []
+      },
+      "median_ms": 44.57
+    },
+    "fast": {
+      "same_pairs": 552,
+      "different_pairs": 576,
+      "auc": 1.0,
+      "balanced_accuracy": 0.9085144927536232,
+      "false_switch_rate": 0.18297101449275363,
+      "missed_change_rate": 0.0,
+      "threshold": 0.014274120330810547,
+      "unchanged_runs": {
+        "a146v-v-a164v-v": [],
+        "b142r-b152v": []
+      },
+      "median_ms": 26.55
+    },
+    "adapted_4": {
+      "same_pairs": 552,
+      "different_pairs": 576,
+      "auc": 1.0,
+      "balanced_accuracy": 1.0,
+      "false_switch_rate": 0.0,
+      "missed_change_rate": 0.0,
+      "threshold": 0.09906968474388123,
+      "unchanged_runs": {
+        "a146v-v-a164v-v": [],
+        "b142r-b152v": []
+      },
+      "references_per_hand": 4,
+      "used_fallback": false,
+      "correct_pages": 48,
+      "wrong_pages": []
+    },
+    "adapted_24": {
+      "same_pairs": 552,
+      "different_pairs": 576,
+      "auc": 1.0,
+      "balanced_accuracy": 1.0,
+      "false_switch_rate": 0.0,
+      "missed_change_rate": 0.0,
+      "threshold": 0.10345280170440674,
+      "unchanged_runs": {
+        "a146v-v-a164v-v": [],
+        "b142r-b152v": []
+      },
+      "references_per_hand": 24,
+      "used_fallback": false,
+      "correct_pages": 48,
+      "wrong_pages": []
+    }
+  },
+  "exploratory": {
+    "pages": 24,
+    "original": {
+      "same_pairs": 132,
+      "different_pairs": 144,
+      "auc": 0.970486111111111,
+      "balanced_accuracy": 0.8929924242424242,
+      "false_switch_rate": 0.06818181818181818,
+      "missed_change_rate": 0.14583333333333334,
+      "threshold": 0.01741546392440796,
+      "unchanged_runs": {
+        "123r-128v": [],
+        "200r-205v": []
+      },
+      "median_ms": 56.22
+    },
+    "fast": {
+      "same_pairs": 132,
+      "different_pairs": 144,
+      "auc": 0.9642781986531987,
+      "balanced_accuracy": 0.896780303030303,
+      "false_switch_rate": 0.06060606060606061,
+      "missed_change_rate": 0.14583333333333334,
+      "threshold": 0.014274120330810547,
+      "unchanged_runs": {
+        "123r-128v": [],
+        "200r-205v": []
+      },
+      "median_ms": 34.56
+    },
+    "adapted_4": {
+      "same_pairs": 132,
+      "different_pairs": 144,
+      "auc": 0.9642781986531987,
+      "balanced_accuracy": 0.8936237373737375,
+      "false_switch_rate": 0.05303030303030303,
+      "missed_change_rate": 0.1597222222222222,
+      "threshold": 0.015036523342132568,
+      "unchanged_runs": {
+        "123r-128v": [],
+        "200r-205v": []
+      },
+      "references_per_hand": 4,
+      "used_fallback": false,
+      "correct_pages": 24,
+      "wrong_pages": []
+    },
+    "adapted_12": {
+      "same_pairs": 132,
+      "different_pairs": 144,
+      "auc": 0.9642781986531987,
+      "balanced_accuracy": 0.8525883838383839,
+      "false_switch_rate": 0.03787878787878788,
+      "missed_change_rate": 0.2569444444444444,
+      "threshold": 0.017316371202468872,
+      "unchanged_runs": {
+        "123r-128v": [],
+        "200r-205v": []
+      },
+      "references_per_hand": 12,
+      "used_fallback": false,
+      "correct_pages": 24,
+      "wrong_pages": []
+    }
+  }
+}
