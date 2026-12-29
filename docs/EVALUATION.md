@@ -1,5 +1,7 @@
 # Second round of evaluation
 
+[Project home](../README.md) · [Training guide](TRAINING.md) · [Benchmark scripts](../benchmarks/)
+
 These checks compare three page representations on the same images. The CNN and the preprocessing parameters remain frozen. Accuracy means balanced accuracy across same and different pairs. Each detector uses its own CATMuS validation threshold, unchanged across collections.
 
 - **CNN** uses the original 128-dimensional output.
@@ -16,7 +18,7 @@ Report all three frozen alternatives, including regressions. The original eight 
 
 ## Measured results
 
-All numbers below use fixed thresholds from the seven BnF validation books. Panels use different populations, so compare methods within each row. [Full measurements](results/comparison.json) include pairing counts, false alarms and missed switches.
+All numbers below use fixed thresholds from the seven BnF validation books. Panels use different populations, so compare methods within each row. [Full measurements](../results/comparison.json) include pairing counts, false alarms and missed switches.
 
 | Panel | Original CNN | Stroke contours | Combined |
 | --- | ---: | ---: | ---: |
@@ -39,7 +41,7 @@ The original CATMuS test and Beowulf experiments in the README used the original
 
 ## Speed and memory
 
-[CPU timing data](results/latency.json) compare commit 71a8ce6 and the optimized project on the same Linux worker using two Torch threads, OpenCV on one thread and an AMD EPYC CPU. A warmup precedes three rounds over 12 Beowulf page images. Per-page medians include decoding, normalization, tile selection and representation extraction. They exclude startup, UI rendering, explanations, file upload, fitting and sequence analysis.
+[CPU timing data](../results/latency.json) compare commit 71a8ce6 and the optimized project on the same Linux worker using two Torch threads, OpenCV on one thread and an AMD EPYC CPU. A warmup precedes three rounds over 12 Beowulf page images. Per-page medians include decoding, normalization, tile selection and representation extraction. They exclude startup, UI rendering, explanations, file upload, fitting and sequence analysis.
 
 | Task | Earlier | Optimized |
 | --- | ---: | ---: |
@@ -57,14 +59,14 @@ The isolated timeline benchmark repeats each of seven normalized random 128-dime
 
 Start in the project root after the README installation steps. No downloads are needed to use any local inference mode. To reproduce the additional book scores, run the following command. It downloads the 85 scans listed in external.json, with source details in SOURCES.md.
 
-    python evaluate_modes.py --download
+    python -m benchmarks.evaluate_modes --download
 
 Include the following optional argument to run the within-book panel on locally authorized folio images. Supply both sides of every leaf listed in section 2 above, for example 143r.jpg and 143v.jpg.
 
-    python evaluate_modes.py --folios path/to/folios
+    python -m benchmarks.evaluate_modes --folios path/to/folios
 
 The output defaults to runs/comparison.json. When catmus.csv is present the script also checks the previous eight test books. To refit the projection on the original corpus, run python catmus.py followed by python fit_metric.py in a separate project copy. This replaces models/metric.npz. The projection is paired with the bundled CNN weights.
 
-To time your own CPU use the following command with both sides of leaves 160, 166, 172, 175, 178 and 184. For the earlier baseline copy the current latency.py into a checkout of commit 71a8ce6. Set MANUS_THREADS=2 and OPENBLAS_NUM_THREADS=1 in the environment for the reported thread limits.
+To time your own CPU use the following command with both sides of leaves 160, 166, 172, 175, 178 and 184. For the earlier baseline copy the current benchmarks/latency.py into a checkout of commit 71a8ce6. Set MANUS_THREADS=2 and OPENBLAS_NUM_THREADS=1 in the environment for the reported thread limits.
 
-    python latency.py path/to/folios
+    python -m benchmarks.latency path/to/folios

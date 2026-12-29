@@ -1,5 +1,7 @@
 # Sources and reuse
 
+[Project home](../README.md) · [Training guide](TRAINING.md) · [Benchmark scripts](../benchmarks/)
+
 ## CATMuS Medieval Segmentation
 
 Thibault Clérice, Ariane Pinche, Malamatenia Vlachou-Efstathiou, Alix Chagué, Jean-Baptiste Camps, et al. (2024). [CATMuS Medieval, a multilingual large-scale cross-century dataset in Latin script for handwritten text recognition and beyond](https://inria.hal.science/hal-04453952).

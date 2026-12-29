@@ -1,5 +1,7 @@
 # Fast contour evaluation
 
+[Project home](../README.md) · [Training guide](TRAINING.md) · [Benchmark scripts](../benchmarks/)
+
 The 98-page Beowulf sequence has already been inspected. Treat it as development data and report regressions there. The goal is to reduce CPU time, avoid spurious differences between pages of the same hand, and keep 172v as the single timeline flag. Use the original book validation split for the distance cutoff. Do not use new panels to fit a descriptor or threshold.
 
 ## Additional images reserved for evaluation
@@ -33,7 +35,7 @@ Balanced accuracy gives equal weight to the fraction of same-hand pairs kept tog
 | Alexander and Judith, 24 new sides | 276 | 89.3% → 89.7% | .970 → .964 | 6.8% → 6.1% | 14.6% → 14.6% | 37.0 → 23.2 |
 | Later copies, 48 new sides | 1,128 | 89.2% → 88.2% | 1.000 → 1.000 | 21.6% → 23.6% | 0% → 0% | 42.1 → 23.1 |
 
-Both methods flagged only 172v in the development sequence. The edition places the change on its third line. That mixed side stays in the sequence and is excluded from all pair calculations. Neither method raised a flag in the separate Alexander and Judith runs. Fast contours raised one false flag in transcript A at a134rv. Stroke contours raised none in either transcript. All pages were processed. See [measurements](results/field.json).
+Both methods flagged only 172v in the development sequence. The edition places the change on its third line. That mixed side stays in the sequence and is excluded from all pair calculations. Neither method raised a flag in the separate Alexander and Judith runs. Fast contours raised one false flag in transcript A at a134rv. Stroke contours raised none in either transcript. All pages were processed. See [measurements](../results/field.json).
 
 ## Learning from reference pages
 
@@ -46,11 +48,11 @@ There are two independent outputs. A regularized linear classifier assigns each 
 | Alexander and Judith, exploratory | 4 | 89.7% | 89.4% | 24/24 |
 | Alexander and Judith, exploratory | 12 | 89.7% | 85.3% | 24/24 |
 
-The next 48 scans came from the **same two later copies** as their reference pages. Their layouts differ markedly. All fixed and adapted cutoffs kept the two individual control runs quiet. The old Stroke contours baseline scored 91.4% on this follow-up. At the fast fixed cutoff 101 of 552 same-hand pairs were split and all 576 different-hand pairs were separated. With four labelled pages from each copy, raising the threshold from 0.01427 to 0.09907 removed those 101 errors. The direction of change did not transfer to the medieval material, where larger cutoffs missed more real differences. The setting is therefore off by default. See the [reference scores](results/references.json).
+The next 48 scans came from the **same two later copies** as their reference pages. Their layouts differ markedly. All fixed and adapted cutoffs kept the two individual control runs quiet. The old Stroke contours baseline scored 91.4% on this follow-up. At the fast fixed cutoff 101 of 552 same-hand pairs were split and all 576 different-hand pairs were separated. With four labelled pages from each copy, raising the threshold from 0.01427 to 0.09907 removed those 101 errors. The direction of change did not transfer to the medieval material, where larger cutoffs missed more real differences. The setting is therefore off by default. See the [reference scores](../results/references.json).
 
 ## Complete Beowulf sequence
 
-The [full run](results/complete.json) includes all 136 sides in edition order, with no invented joins or excluded scans. Each method reopens every file. Their order rotates by page. This run used an AMD EPYC 7763 Linux worker with two CPU cores of quota, two Torch threads and one OpenCV thread. Timings include JPEG decoding, page preparation and feature extraction. They exclude interface work, startup and the final timeline calculation. The 135 unmixed sides give 4,795 same-hand pairs and 4,250 different-hand pairs. All four methods found the single documented change on 172v without labelled references.
+The [full run](../results/complete.json) includes all 136 sides in edition order, with no invented joins or excluded scans. Each method reopens every file. Their order rotates by page. This run used an AMD EPYC 7763 Linux worker with two CPU cores of quota, two Torch threads and one OpenCV thread. Timings include JPEG decoding, page preparation and feature extraction. They exclude interface work, startup and the final timeline calculation. The 135 unmixed sides give 4,795 same-hand pairs and 4,250 different-hand pairs. All four methods found the single documented change on 172v without labelled references.
 
 | Method | Balanced pair accuracy | AUC | Extra local flags | Median ms/page | 90th percentile ms | All 136 sides |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -67,14 +69,14 @@ Replaying the [earlier stress test](EVALUATION.md) yielded 200/200 exact A–B�
 
 ## Limits on other books
 
-The [coverage check](results/coverage.json) used all 85 external CATMuS images. Fast contours rejected five pages from St. Gallen Cod. Sang. 18 because fewer than six regions passed the coverage tests. Stroke contours accepted all 85. On the same 80 accepted scans across 16 books, balanced **book** pair accuracy fell from 88.3% to 85.4% with Fast contours. Book labels cannot establish a handover. Keep Stroke contours as the more general scan default. Use Fast contours for batches of full, consistently scaled pages. Neither the resolution choice nor this evaluation used the Uppsala writer dataset.
+The [coverage check](../results/coverage.json) used all 85 external CATMuS images. Fast contours rejected five pages from St. Gallen Cod. Sang. 18 because fewer than six regions passed the coverage tests. Stroke contours accepted all 85. On the same 80 accepted scans across 16 books, balanced **book** pair accuracy fell from 88.3% to 85.4% with Fast contours. Book labels cannot establish a handover. Keep Stroke contours as the more general scan default. Use Fast contours for batches of full, consistently scaled pages. Neither the resolution choice nor this evaluation used the Uppsala writer dataset.
 
 ## Reproduce
 
-Use local, authorized JPEG scans. Put the two complete sets of 48 transcript pages in a/ and b/ under one folder, with the Alexander and Judith pages in n/ under that same folder. Use the filenames in [panels.json](panels.json). Keep the Beowulf images in a separate folder, named by edition folio such as 172v.jpg. For the full sequence use 129–130, 132–196 and 198, recto and verso. These are the 136 sides listed in the [edition index](https://ebeowulf.uky.edu/eBeowulf/CD/js/json/O.json).
+Use local, authorized JPEG scans. Put the two complete sets of 48 transcript pages in a/ and b/ under one folder, with the Alexander and Judith pages in n/ under that same folder. Use the filenames in [panels.json](../panels.json). Keep the Beowulf images in a separate folder, named by edition folio such as 172v.jpg. For the full sequence use 129–130, 132–196 and 198, recto and verso. These are the 136 sides listed in the [edition index](https://ebeowulf.uky.edu/eBeowulf/CD/js/json/O.json).
 
-    python field_test.py path/to/panels --beowulf path/to/folios
-    python reference_test.py path/to/panels --beowulf path/to/folios
-    python complete_test.py path/to/folios
+    python -m benchmarks.field_test path/to/panels --beowulf path/to/folios
+    python -m benchmarks.reference_test path/to/panels --beowulf path/to/folios
+    python -m benchmarks.complete_test path/to/folios
 
-The outputs go under runs/ by default. The shipped fast threshold can be rebuilt with python calibrate_fast.py after obtaining the pinned CATMuS validation pages with python catmus.py. To check coverage on the 17 extra CATMuS books, first obtain the 85 scans with python evaluate_modes.py --download and then run python coverage_test.py. The coverage command writes results/coverage.json.
+The outputs go under runs/ by default. The shipped fast threshold can be rebuilt with python calibrate_fast.py after obtaining the pinned CATMuS validation pages with python catmus.py. To check coverage on the 17 extra CATMuS books, first obtain the 85 scans with python -m benchmarks.evaluate_modes --download and then run python -m benchmarks.coverage_test. The coverage command writes results/coverage.json.
