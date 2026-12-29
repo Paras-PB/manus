@@ -1,0 +1,107 @@
+{
+  "thresholds": {
+    "original": 0.01741546392440796,
+    "fast": 0.014274120330810547
+  },
+  "nowell": {
+    "scored": 24,
+    "total": 24,
+    "excluded": {},
+    "original": {
+      "same_pairs": 132,
+      "different_pairs": 144,
+      "auc": 0.970486111111111,
+      "balanced_accuracy": 0.8929924242424242,
+      "false_switch_rate": 0.06818181818181818,
+      "missed_change_rate": 0.14583333333333334,
+      "median_ms": 36.97,
+      "p90_ms": 45.17,
+      "unchanged_runs": {
+        "123r-128v": [],
+        "200r-205v": []
+      }
+    },
+    "fast": {
+      "same_pairs": 132,
+      "different_pairs": 144,
+      "auc": 0.9642781986531987,
+      "balanced_accuracy": 0.896780303030303,
+      "false_switch_rate": 0.06060606060606061,
+      "missed_change_rate": 0.14583333333333334,
+      "median_ms": 23.2,
+      "p90_ms": 25.45,
+      "unchanged_runs": {
+        "123r-128v": [],
+        "200r-205v": []
+      }
+    }
+  },
+  "copies": {
+    "scored": 48,
+    "total": 48,
+    "excluded": {},
+    "original": {
+      "same_pairs": 552,
+      "different_pairs": 576,
+      "auc": 1.0,
+      "balanced_accuracy": 0.8922101449275363,
+      "false_switch_rate": 0.21557971014492755,
+      "missed_change_rate": 0.0,
+      "median_ms": 42.1,
+      "p90_ms": 58.03,
+      "unchanged_runs": {
+        "a129rv-a146rv": [],
+        "b129r-b141v": []
+      }
+    },
+    "fast": {
+      "same_pairs": 552,
+      "different_pairs": 576,
+      "auc": 1.0,
+      "balanced_accuracy": 0.8822463768115942,
+      "false_switch_rate": 0.23550724637681159,
+      "missed_change_rate": 0.0,
+      "median_ms": 23.09,
+      "p90_ms": 35.5,
+      "unchanged_runs": {
+        "a129rv-a146rv": [
+          "a134rv"
+        ],
+        "b129r-b141v": []
+      }
+    }
+  },
+  "development": {
+    "scored": 98,
+    "total": 98,
+    "excluded": {},
+    "original": {
+      "same_pairs": 3636,
+      "different_pairs": 1020,
+      "auc": 0.9559486831036045,
+      "balanced_accuracy": 0.8949475829935934,
+      "false_switch_rate": 0.1806930693069307,
+      "missed_change_rate": 0.029411764705882353,
+      "median_ms": 153.62,
+      "p90_ms": 263.86,
+      "flags": [
+        "172v"
+      ],
+      "strongest": "172v"
+    },
+    "fast": {
+      "same_pairs": 3636,
+      "different_pairs": 1020,
+      "auc": 0.9984025485881921,
+      "balanced_accuracy": 0.9657590759075907,
+      "false_switch_rate": 0.06848184818481848,
+      "missed_change_rate": 0.0,
+      "median_ms": 35.91,
+      "p90_ms": 58.96,
+      "flags": [
+        "172v"
+      ],
+      "strongest": "172v"
+    }
+  }
+}
