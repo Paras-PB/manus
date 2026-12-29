@@ -1,0 +1,222 @@
+{
+  "external": {
+    "cnn": {
+      "pairs": {
+        "same_pairs": 170,
+        "different_pairs": 3400,
+        "auc": 0.9676401384083045,
+        "balanced_accuracy": 0.8977941176470589,
+        "false_switch_rate": 0.12941176470588237,
+        "missed_change_rate": 0.075
+      },
+      "planted": {
+        "exact_ABA": 195,
+        "sequences": 272,
+        "true_boundaries": 500,
+        "false_flags": 29,
+        "misses": 44,
+        "exact_f1": 0.9319664492078286,
+        "quiet_controls": 16,
+        "controls": 17
+      },
+      "same_institution": {
+        "same_pairs": 170,
+        "different_pairs": 250,
+        "auc": 0.9743529411764705,
+        "balanced_accuracy": 0.9092941176470588,
+        "false_switch_rate": 0.12941176470588237,
+        "missed_change_rate": 0.052
+      }
+    },
+    "shape": {
+      "pairs": {
+        "same_pairs": 170,
+        "different_pairs": 3400,
+        "auc": 0.9527474048442907,
+        "balanced_accuracy": 0.8702941176470588,
+        "false_switch_rate": 0.23529411764705882,
+        "missed_change_rate": 0.02411764705882353
+      },
+      "planted": {
+        "exact_ABA": 124,
+        "sequences": 272,
+        "true_boundaries": 519,
+        "false_flags": 77,
+        "misses": 25,
+        "exact_f1": 0.9105263157894737,
+        "quiet_controls": 13,
+        "controls": 17
+      },
+      "same_institution": {
+        "same_pairs": 170,
+        "different_pairs": 250,
+        "auc": 0.9328235294117648,
+        "balanced_accuracy": 0.8563529411764705,
+        "false_switch_rate": 0.23529411764705882,
+        "missed_change_rate": 0.052
+      }
+    },
+    "joint": {
+      "pairs": {
+        "same_pairs": 170,
+        "different_pairs": 3400,
+        "auc": 0.9910259515570934,
+        "balanced_accuracy": 0.9155882352941176,
+        "false_switch_rate": 0.16470588235294117,
+        "missed_change_rate": 0.00411764705882353
+      },
+      "planted": {
+        "exact_ABA": 194,
+        "sequences": 272,
+        "true_boundaries": 542,
+        "false_flags": 34,
+        "misses": 2,
+        "exact_f1": 0.9678571428571429,
+        "quiet_controls": 14,
+        "controls": 17
+      },
+      "same_institution": {
+        "same_pairs": 170,
+        "different_pairs": 250,
+        "auc": 0.9897647058823529,
+        "balanced_accuracy": 0.9176470588235295,
+        "false_switch_rate": 0.16470588235294117,
+        "missed_change_rate": 0.0
+      }
+    }
+  },
+  "folios": {
+    "cnn": {
+      "pairs": {
+        "same_pairs": 182,
+        "different_pairs": 196,
+        "auc": 0.820671675263512,
+        "balanced_accuracy": 0.7519623233908947,
+        "false_switch_rate": 0.37362637362637363,
+        "missed_change_rate": 0.12244897959183673
+      },
+      "planted": {
+        "exact_ABA": 63,
+        "trials": 200,
+        "quiet_controls": 88,
+        "true_flags": 280,
+        "false_flags": 147,
+        "missed": 120,
+        "f1": 0.6771463119709794
+      },
+      "150r-155v": [
+        "152v"
+      ],
+      "191r-196v": []
+    },
+    "shape": {
+      "pairs": {
+        "same_pairs": 182,
+        "different_pairs": 196,
+        "auc": 0.9205259026687598,
+        "balanced_accuracy": 0.8714678178963893,
+        "false_switch_rate": 0.24175824175824176,
+        "missed_change_rate": 0.015306122448979591
+      },
+      "planted": {
+        "exact_ABA": 137,
+        "trials": 200,
+        "quiet_controls": 147,
+        "true_flags": 348,
+        "false_flags": 73,
+        "missed": 52,
+        "f1": 0.8477466504263094
+      },
+      "150r-155v": [
+        "153v",
+        "154v"
+      ],
+      "191r-196v": []
+    },
+    "joint": {
+      "pairs": {
+        "same_pairs": 182,
+        "different_pairs": 196,
+        "auc": 0.9165451895043731,
+        "balanced_accuracy": 0.8275117739403454,
+        "false_switch_rate": 0.32967032967032966,
+        "missed_change_rate": 0.015306122448979591
+      },
+      "planted": {
+        "exact_ABA": 105,
+        "trials": 200,
+        "quiet_controls": 111,
+        "true_flags": 339,
+        "false_flags": 77,
+        "missed": 61,
+        "f1": 0.8308823529411765
+      },
+      "150r-155v": [
+        "152r"
+      ],
+      "191r-196v": []
+    }
+  },
+  "previous": {
+    "cnn": {
+      "pairs": {
+        "same_pairs": 80,
+        "different_pairs": 700,
+        "auc": 0.9345714285714285,
+        "balanced_accuracy": 0.8601785714285715,
+        "false_switch_rate": 0.2125,
+        "missed_change_rate": 0.06714285714285714
+      },
+      "planted": {
+        "exact_ABA": 41,
+        "sequences": 56,
+        "true_boundaries": 102,
+        "false_flags": 5,
+        "misses": 10,
+        "exact_f1": 0.9315068493150684,
+        "quiet_controls": 7,
+        "controls": 8
+      }
+    },
+    "shape": {
+      "pairs": {
+        "same_pairs": 80,
+        "different_pairs": 700,
+        "auc": 0.8962857142857142,
+        "balanced_accuracy": 0.8539285714285714,
+        "false_switch_rate": 0.225,
+        "missed_change_rate": 0.06714285714285714
+      },
+      "planted": {
+        "exact_ABA": 22,
+        "sequences": 56,
+        "true_boundaries": 95,
+        "false_flags": 13,
+        "misses": 17,
+        "exact_f1": 0.8636363636363636,
+        "quiet_controls": 7,
+        "controls": 8
+      }
+    },
+    "joint": {
+      "pairs": {
+        "same_pairs": 80,
+        "different_pairs": 700,
+        "auc": 0.9491071428571429,
+        "balanced_accuracy": 0.9221428571428572,
+        "false_switch_rate": 0.15,
+        "missed_change_rate": 0.005714285714285714
+      },
+      "planted": {
+        "exact_ABA": 43,
+        "sequences": 56,
+        "true_boundaries": 106,
+        "false_flags": 6,
+        "misses": 6,
+        "exact_f1": 0.9464285714285714,
+        "quiet_controls": 8,
+        "controls": 8
+      }
+    }
+  }
+}
