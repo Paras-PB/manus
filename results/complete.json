@@ -1,0 +1,221 @@
+{
+  "pages": 136,
+  "documented": "172v",
+  "range": [
+    "129r",
+    "198v"
+  ],
+  "shape": {
+    "threshold": 0.01741546392440796,
+    "pairs": {
+      "same_pairs": 4795,
+      "different_pairs": 4250,
+      "auc": 0.9378099000184016,
+      "balanced_accuracy": 0.8759654051401582,
+      "false_switch_rate": 0.21230448383733055,
+      "missed_change_rate": 0.03576470588235294
+    },
+    "local": [
+      "172v",
+      "179r",
+      "181v"
+    ],
+    "extra": 2,
+    "sustained": [
+      "172v"
+    ],
+    "strongest": "172v",
+    "median_ms": 146.63,
+    "p90_ms": 237.99,
+    "total_seconds": 22.16,
+    "earlier_28": {
+      "pairs": {
+        "same_pairs": 182,
+        "different_pairs": 196,
+        "auc": 0.9205259026687598,
+        "balanced_accuracy": 0.8714678178963893,
+        "false_switch_rate": 0.24175824175824176,
+        "missed_change_rate": 0.015306122448979591
+      },
+      "planted": {
+        "exact_ABA": 137,
+        "trials": 200,
+        "quiet_controls": 147,
+        "true_flags": 348,
+        "false_flags": 73,
+        "missed": 52,
+        "f1": 0.8477466504263094
+      }
+    }
+  },
+  "joint": {
+    "threshold": 0.3804042637348175,
+    "pairs": {
+      "same_pairs": 4795,
+      "different_pairs": 4250,
+      "auc": 0.8928049806784027,
+      "balanced_accuracy": 0.793264429859535,
+      "false_switch_rate": 0.3793534932221064,
+      "missed_change_rate": 0.03411764705882353
+    },
+    "local": [
+      "149v",
+      "152r",
+      "155r",
+      "156r",
+      "159v",
+      "161v",
+      "163v",
+      "172v",
+      "179r",
+      "180r",
+      "181v"
+    ],
+    "extra": 10,
+    "sustained": [
+      "172v",
+      "186v"
+    ],
+    "strongest": "172v",
+    "median_ms": 162.9,
+    "p90_ms": 246.21,
+    "total_seconds": 24.155,
+    "earlier_28": {
+      "pairs": {
+        "same_pairs": 182,
+        "different_pairs": 196,
+        "auc": 0.9165451895043731,
+        "balanced_accuracy": 0.8275117739403454,
+        "false_switch_rate": 0.32967032967032966,
+        "missed_change_rate": 0.015306122448979591
+      },
+      "planted": {
+        "exact_ABA": 105,
+        "trials": 200,
+        "quiet_controls": 111,
+        "true_flags": 339,
+        "false_flags": 77,
+        "missed": 61,
+        "f1": 0.8308823529411765
+      }
+    }
+  },
+  "cnn": {
+    "threshold": 0.1437896192073822,
+    "pairs": {
+      "same_pairs": 4795,
+      "different_pairs": 4250,
+      "auc": 0.725859167024474,
+      "balanced_accuracy": 0.6754932221063608,
+      "false_switch_rate": 0.4930135557872784,
+      "missed_change_rate": 0.156
+    },
+    "local": [
+      "132v",
+      "134r",
+      "135r",
+      "138v",
+      "140r",
+      "142v",
+      "143v",
+      "146v",
+      "147v",
+      "152v",
+      "155r",
+      "156v",
+      "159v",
+      "163v",
+      "172v",
+      "179r",
+      "180r",
+      "181v",
+      "183r",
+      "184r",
+      "186v"
+    ],
+    "extra": 20,
+    "sustained": [
+      "163v",
+      "172v",
+      "186v"
+    ],
+    "strongest": "172v",
+    "median_ms": 157.7,
+    "p90_ms": 240.32,
+    "total_seconds": 23.36,
+    "earlier_28": {
+      "pairs": {
+        "same_pairs": 182,
+        "different_pairs": 196,
+        "auc": 0.820671675263512,
+        "balanced_accuracy": 0.7519623233908947,
+        "false_switch_rate": 0.37362637362637363,
+        "missed_change_rate": 0.12244897959183673
+      },
+      "planted": {
+        "exact_ABA": 63,
+        "trials": 200,
+        "quiet_controls": 88,
+        "true_flags": 280,
+        "false_flags": 147,
+        "missed": 120,
+        "f1": 0.6771463119709794
+      }
+    }
+  },
+  "fast": {
+    "threshold": 0.014274120330810547,
+    "pairs": {
+      "same_pairs": 4795,
+      "different_pairs": 4250,
+      "auc": 0.9972189167637858,
+      "balanced_accuracy": 0.9624607740906581,
+      "false_switch_rate": 0.06590198123044838,
+      "missed_change_rate": 0.009176470588235295
+    },
+    "local": [
+      "172v"
+    ],
+    "extra": 0,
+    "sustained": [
+      "172v"
+    ],
+    "strongest": "172v",
+    "median_ms": 35.58,
+    "p90_ms": 50.14,
+    "total_seconds": 5.274,
+    "earlier_28": {
+      "pairs": {
+        "same_pairs": 182,
+        "different_pairs": 196,
+        "auc": 0.9976732451222248,
+        "balanced_accuracy": 0.9646781789638932,
+        "false_switch_rate": 0.06043956043956044,
+        "missed_change_rate": 0.01020408163265306
+      },
+      "planted": {
+        "exact_ABA": 200,
+        "trials": 200,
+        "quiet_controls": 197,
+        "true_flags": 400,
+        "false_flags": 0,
+        "missed": 0,
+        "f1": 1.0
+      }
+    }
+  },
+  "reference": {
+    "4": {
+      "pages": 127,
+      "wrong_pages": [],
+      "correct": 127,
+      "threshold": 0.015036523342132568
+    },
+    "12": {
+      "pages": 111,
+      "wrong_pages": [],
+      "correct": 111,
+      "threshold": 0.017316371202468872
+    }
+  }
+}

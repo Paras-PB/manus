@@ -142,6 +142,22 @@ def case_study():
                ", ".join(data[k]["default_flags"]) or "None"} for k,name in
               [("original","Original"),("extended","Extended"),
                ("first_only","First hand"),("second_only","Second hand")]])
+    st.subheader("The complete Beowulf sequence")
+    full = json.loads(Path("results/complete.json").read_text())
+    st.write(f"These {full['pages']} sides run from 129r through 198v in edition order. "
+             "The timeline includes the mixed page 172v. Pair comparisons exclude it.")
+    rows = []
+    for key,title in [("cnn","Original CNN"),("joint","Combined"),
+                      ("shape","Stroke contours"),("fast","Fast contours")]:
+        r = full[key]
+        rows.append({"Method":title,
+                     "Balanced pair accuracy":f'{r["pairs"]["balanced_accuracy"]:.1%}',
+                     "Flagged 172v":"Yes" if full["documented"] in r["local"] else "No",
+                     "Extra flags":r["extra"],"Median ms/page":r["median_ms"]})
+    st.table(rows)
+    st.caption("All four use the local detector without reference pages. Timings include JPEG "
+               "decoding and feature extraction on a Linux server CPU. The first 98 sides informed "
+               "the choice of fast image size, so this is a development comparison.")
     st.caption("Saved measurements from Electronic Beowulf, fifth edition, Kevin Kiernan and "
                "Ionut Emil Iacob. The British Library Board holds the daylight image rights.")
     st.link_button("Open Electronic Beowulf ↗","https://ebeowulf.uky.edu/eBeowulf/CD/main.html")
