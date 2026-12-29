@@ -9,6 +9,8 @@ Thibault Clérice, Ariane Pinche, Malamatenia Vlachou-Efstathiou, Alix Chagué, 
 - [Espagnol 256](https://huggingface.co/datasets/CATMuS/medieval-segmentation/tree/e8fb686763d061627fd78f9b516a4db37ac25d5a/data/train/paris-bnf-esp-256), files 001–004.
 - [Nouvelles acquisitions françaises 6213](https://huggingface.co/datasets/CATMuS/medieval-segmentation/tree/e8fb686763d061627fd78f9b516a4db37ac25d5a/data/train/paris-bnf-naf-6213), files 001–004.
 
+The later evaluation uses 85 more scans from the same pinned CATMuS release, listed by upstream file path in external.json. Only the inventory and numeric results for these scans are bundled.
+
 The archive models/example.npz retains the original relative paths. Use example.py after catmus.py to rebuild it. Keep these credits and license with redistributed example data.
 
 ## Cotton Vitellius A. xv

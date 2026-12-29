@@ -1,6 +1,15 @@
 # Manus
 
-Manus locates candidate handwriting changes in page scans. The bundled 599,232-parameter Siamese CNN learned similarities from real medieval pages. Its training labels identify **books**. A separate reference classifier combines the learned embedding with measurements of ink contours to distinguish two labelled hands in the same book. Neither model reads the text.
+Manus locates possible handwriting changes in page scans. It works offline after the initial package installation. The bundled 599,232-parameter Siamese CNN was trained from scratch on real medieval pages with book labels. No transcription is required.
+
+## Choose a comparison
+
+- **Stroke contours** is the default for your scans. It compares the way ink edges turn at four distances and skips CNN inference unless you supply references. On 28 additional Beowulf pages it scored 87.1% balanced accuracy across page pairs, versus 75.2% for the original CNN.
+- **Combined** is the sample default. A 46-dimensional learned projection combines the final CNN code, four intermediate layers and stroke contours. It scored 91.6% balanced accuracy on 17 additional books. It caught more planted book transitions and raised more false alarms than the original CNN.
+- **Original CNN** reproduces the earlier study. Custom checkpoints use this mode and their own threshold.
+- **Two known hands** fits a separate classifier to your labelled examples using both CNN and contour features. Its A and B labels correspond to the reference sets, independently of timeline letters.
+
+Switch comparison method before reading your scans. Thresholds are specific to each method. Start with the default and inspect candidate transitions alongside their neighboring pages. The [second-round evaluation](EVALUATION.md) covers all three modes, fresh test panels, limitations, memory and CPU measurements.
 
 ## Start locally
 
@@ -22,7 +31,7 @@ In Windows PowerShell replace the activation command with `.\.venv\Scripts\Activ
 - **Known hands** accepts two equal sets of reference scans, at least two per hand. Keep these separate from target images. The readout is fitted in memory and forces a binary choice. It cannot reject an unknown third hand. The reference and CNN group letters are independent.
 - **Beowulf study** presents stored numerical results without distributing the British Library scans. See [sources and terms](SOURCES.md).
 
-## What the evidence supports
+## Original CNN and reference study
 
 | Experiment | Evaluation | Result |
 | --- | --- | --- |
@@ -81,7 +90,7 @@ This makes labels.csv using whole writer/book connected components. Review the c
     python train.py labels.csv --audit
     python -m streamlit run app.py --server.address localhost --browser.gatherUsageStats false
 
-The default run writes runs/first/best.pt, split.csv, history.jsonl and metrics.json. Use a fresh --out path for subsequent runs and point MANUS_MODEL at that run's best.pt. Load only your own trusted weights. The CPU loop processes one raw page at a time to cache up to 24 normalized 128x128 tiles per image. Allow roughly 345 MiB for 920 full caches. Rejected pages stop preparation with the offending path so their attribution and scan can be reviewed. The reader supports PDF, JPEG, TIFF and PNG, sorts filenames numerically and holds uploaded documents, page samples and an N by N distance matrix in memory. Use individual page scans and crop two-page spreads first. The default minimum segment is two pages when four or more pages are present. Reduce to one for short insertions.
+The default run writes runs/first/best.pt, split.csv, history.jsonl and metrics.json. Use a fresh --out path for subsequent runs and point MANUS_MODEL at that run's best.pt. Load only your own trusted weights. The CPU loop processes one raw page at a time to cache up to 24 normalized 128x128 tiles per image. Allow roughly 345 MiB for 920 full caches. Rejected pages stop preparation with the offending path so their attribution and scan can be reviewed. The reader supports PDF, JPEG, TIFF and PNG, sorts filenames numerically and holds uploaded documents, page samples and page codes in memory. Use individual page scans and crop two-page spreads first. The default minimum segment is two pages when four or more pages are present. Reduce to one for short insertions.
 
 ## What the real model optimizes
 
