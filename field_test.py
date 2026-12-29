@@ -30,7 +30,7 @@ def load_scans(paths):
                     code = signature(extract(image))
                 page[name] = code,(perf_counter()-start)*1000
             except ValueError as error:
-                excluded.setdefault(path.name,{})[name] = str(error)
+                excluded.setdefault(path.parent.name+"/"+path.name,{})[name] = str(error)
         if len(page)==2:
             keep.append(i)
             for name,(code,ms) in page.items():
