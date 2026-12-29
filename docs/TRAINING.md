@@ -61,6 +61,12 @@ This makes labels.csv using whole writer/book connected components. Review the c
     python train.py labels.csv --audit
     python -m streamlit run app.py --server.address localhost --browser.gatherUsageStats false
 
+Optional `train.py` flags include `--arch {v1,v2}`, `--loss {contrast,supcon,ms}`, `--device {auto,cpu,cuda}`, `--amp`, `--batch-writers`, `--warmup`, `--ema`, `--hard-book-prob`, `--select {ba,auc}`, and `--export-onnx`. Keep `--arch v1` for production runs until `ManusV2` initialization is fixed. In local CPU runs on `catmus.csv`, `ManusV2` with both `ms` and `supcon` collapsed (`median_self_distance = 7.7e-5`, test AUC 0.809) because `ResBlockGN`, `SiLU`, and `GeM(p=3)` initialize 3.5 times more clustered than `Manus` v1 (`0.0202` versus `0.0704` mean cosine distance).
+
+To rebuild `models/quill_metric.npz` using 5-fold book-disjoint out-of-fold calibration strictly on the 47 pinned CATMuS training books:
+
+    python fit_quill.py
+
 The default run writes runs/first/best.pt, split.csv, history.jsonl and metrics.json. Use a fresh --out path for subsequent runs and point MANUS_MODEL at that run's best.pt. Load only your own trusted weights. The CPU loop processes one raw page at a time to cache up to 24 normalized 128x128 tiles per image. Allow roughly 345 MiB for 920 full caches. Rejected pages stop preparation with the offending path so their attribution and scan can be reviewed. The reader supports PDF, JPEG, TIFF and PNG, sorts filenames numerically and holds uploaded documents, page samples and page codes in memory. Use individual page scans and crop two-page spreads first. The default minimum segment is two pages when four or more pages are present. Reduce to one for short insertions.
 
 ## What the real model optimizes

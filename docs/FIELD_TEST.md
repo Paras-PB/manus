@@ -71,6 +71,26 @@ Replaying the [earlier stress test](EVALUATION.md) yielded 200/200 exact A–B�
 
 The [coverage check](../results/coverage.json) used all 85 external CATMuS images. Fast contours rejected five pages from St. Gallen Cod. Sang. 18 because fewer than six regions passed the coverage tests. Stroke contours accepted all 85. On the same 80 accepted scans across 16 books, balanced **book** pair accuracy fell from 88.3% to 85.4% with Fast contours. Book labels cannot establish a handover. Keep Stroke contours as the more general scan default. Use Fast contours for batches of full, consistently scaled pages. Neither the resolution choice nor this evaluation used the Uppsala writer dataset.
 
+## Uppsala multi-hand same-codex and PELT evaluation
+
+[results/uppsala_and_pelt.json](../results/uppsala_and_pelt.json) records an independent test on six multi-hand St. Gallen manuscripts from Uppsala (`Cod. Sang. 186, 562, 565, 603, 726, and 990`, 13 scribes, 8 pages per scribe, 104 total pages fetched at 1200 px width via e-codices IIIF) alongside all 136 Electronic Beowulf sides. No Beowulf or Uppsala page entered training or threshold calibration.
+
+Fixed cross-book CATMuS thresholds miss 35% to 61% of same-codex scribe changes on Uppsala. Switching to threshold-free `decision.pelt()` raises exact A-B-A boundary F1 across every method:
+
+| Mode | Uppsala same-book AUC | Uppsala local F1 | Uppsala PELT F1 | Uppsala quiet controls | Beowulf extra local flags | Beowulf extra PELT flags |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `cnn` | 0.8613 | 0.7200 | 0.7586 | 4/13 | 20 | 3 |
+| `shape` | 0.8696 | 0.6667 | 0.8966 | 11/13 | 2 | 2 |
+| `fast` (98/104 Uppsala) | 0.8003 | 0.5818 | 0.8148 | 11/12 | 0 | 0 |
+| `joint` | 0.9513 | 0.5455 | 0.9333 | 11/13 | 10 | 0 |
+| `soft_lda` | 0.9193 | 0.4545 | 0.9333 | 12/13 | 0 | 0 |
+| `quill_lda` | 0.9278 | 0.1143 | 0.8772 | 10/13 | 0 | 0 |
+| `joint_quill` | 0.9180 | 0.3077 | 0.9333 | 10/13 | 0 | 0 |
+
+`prepare_adaptive()` accepted all 325 real pages across Uppsala, Beowulf, and CATMuS external. `fast` rejected 6 Uppsala pages and 5 `cod-sang-18` pages.
+
+On Beowulf 172v, `extract_lines()` merged the 21 lines into 4 bands due to staining and fire damage, so `line_handover()` returned `index=None`. Replace horizontal projection with a learned line segmenter before trusting intra-page localization on damaged folios.
+
 ## Reproduce
 
 Use local, authorized JPEG scans. Put the two complete sets of 48 transcript pages in a/ and b/ under one folder, with the Alexander and Judith pages in n/ under that same folder. Use the filenames in [panels.json](../panels.json). Keep the Beowulf images in a separate folder, named by edition folio such as 172v.jpg. For the full sequence use 129–130, 132–196 and 198, recto and verso. These are the 136 sides listed in the [edition index](https://ebeowulf.uky.edu/eBeowulf/CD/js/json/O.json).
