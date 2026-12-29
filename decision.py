@@ -38,24 +38,54 @@ def report(d,y,threshold):
     return info
 
 
-def scan(z,threshold,minimum=2):
-    # Match pages across each boundary symmetrically. Adjacent pages carry half the vote.
+def local_scores(z):
+    """Score all adjacent boundaries using only the first three distance diagonals."""
     n = len(z)
-    distance = np.clip(1-z@z.T,0,2)
     signal = np.zeros(n)
-    for i in range(1,n):
-        cross = distance[max(0,i-2):i,i:i+2]
-        signal[i] = .5*(distance[i-1,i]+np.median(cross))
+    if n<2:
+        return signal
+    adjacent,skip,outer = [
+        np.clip(1-np.einsum("ij,ij->i",z[:-i],z[i:]),0,2) for i in (1,2,3)
+    ]
+    signal[1:] = adjacent
+    if n>=3:
+        signal[1] = .75*adjacent[0]+.25*skip[0]
+        signal[-1] = .75*adjacent[-1]+.25*skip[-1]
+    if n>=4:
+        across = np.stack([adjacent[1:-1],skip[:-1],skip[1:],outer])
+        signal[2:-1] = .5*(adjacent[1:-1]+np.median(across,axis=0))
+    return signal
+
+
+def _representatives(indices,cap=256):
+    """Keep bounded, evenly spaced coverage of long runs for return matching."""
+    if len(indices)<=cap:
+        return indices
+    return np.asarray(indices)[np.linspace(0,len(indices)-1,cap).round().astype(int)]
+
+
+def scan(z,threshold,minimum=2):
+    if minimum<1:
+        raise ValueError("Minimum run must be positive")
+    n = len(z)
+    signal = local_scores(z)
+    # Mask excluded neighbors instead of comparing against every previous cut.
+    allowed = np.ones(n,dtype=bool)
+    allowed[:minimum] = False
+    allowed[max(0,n-minimum+1):] = False
     cuts = [0,n]
     for i in np.argsort(-signal):
-        if signal[i]>threshold and min(abs(i-j) for j in cuts)>=minimum:
+        if signal[i]<=threshold:
+            break
+        if allowed[i]:
             cuts.append(int(i))
+            allowed[i-minimum+1:i+minimum] = False
     cuts.sort()
-    # Reuse a letter when most cross-segment comparisons support a returning hand.
     labels = np.zeros(n,dtype=int)
     groups = []
     for a,b in zip(cuts,cuts[1:]):
-        scores = [np.median(distance[a:b,idx]) for idx in groups]
+        run = z[_representatives(np.arange(a,b))]
+        scores = [np.median(np.clip(1-run@z[_representatives(idx)].T,0,2)) for idx in groups]
         if not scores or min(scores)>threshold:
             groups.append([])
             k = len(groups)-1

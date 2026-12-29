@@ -7,7 +7,7 @@ import streamlit as st
 import torch
 from PIL import Image
 from encoder import Manus, VERSION, encode, patches
-from decision import scan, sustained
+from decision import local_scores, scan, sustained
 
 import json
 from fingerprint import contour, fit_combined, strongest
@@ -271,10 +271,12 @@ with st.expander("Detection settings"):
                        help="Higher values require a larger difference.")
     minimum = st.slider("Minimum run in pages",1,min(n//2,8),2) if n>=4 else 1
 limit = base*factor
-labels,signal = scan(z,limit,minimum)
 if smooth:
+    signal = local_scores(z)
     labels = sustained(z,limit,minimum)
     st.caption("Sustained mode uses whole segments for grouping. Scores below still describe local differences.")
+else:
+    labels,signal = scan(z,limit,minimum)
 known = items[0][4] is not None
 if known:
     st.caption("Timeline groups and reference matches use independent labels. Reference fitting always uses both CNN and contour features.")
