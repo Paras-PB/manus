@@ -5,24 +5,32 @@ import numpy as np
 
 def contour(tiles):
     """Joint contour direction histograms at four arc distances, Hellinger mapped."""
-    hist = np.zeros((4, 16, 16))
+    paths = []
     for tile in tiles:
         mask = cv2.GaussianBlur(tile,(3,3),.75)>110
-        paths,_ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_LIST,
+        found,_ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_LIST,
                                    cv2.CHAIN_APPROX_NONE)
-        for path in paths:
-            xy = path[:,0].astype(np.float32)
-            if len(xy)<24:
-                continue
-            dx,dy = (np.roll(xy,-2,axis=0)-np.roll(xy,2,axis=0)).T
-            # Exclude artificial edges introduced where the patch clips a stroke.
-            keep = np.all((xy>2)&(xy<len(tile)-3),axis=1)
-            angle = (np.arctan2(dy,dx)*(16/np.pi))%16
-            a = np.rint(angle).astype(int)%16
-            for i,offset in enumerate((3,6,10,16)):
-                b = np.roll(a,-offset)
-                ok = keep & np.roll(keep,-offset)
-                np.add.at(hist[i],(a[ok],b[ok]),1.)
+        paths.extend(p for p in found if len(p)>=24)
+    if not paths:
+        return np.zeros(1024)
+    # Pack individual closed paths into a single buffer. Wrap every offset
+    # inside its own path so turns never cross letters or tiles.
+    lengths = np.array([len(p) for p in paths],dtype=np.int32)
+    size = np.repeat(lengths,lengths)
+    end = np.repeat(lengths.cumsum(dtype=np.int32),lengths)
+    i = np.arange(len(end),dtype=np.int32)
+    def ahead(offset):
+        return np.where(i+offset>=end, i+offset-size, i+offset)
+    xy = np.concatenate(paths)[:,0].astype(np.float32)
+    behind = np.where(i-2<end-size,i-2+size,i-2)
+    dx,dy = (xy[ahead(2)]-xy[behind]).T
+    keep = ((xy>2)&(xy<tiles.shape[-1]-3)).all(axis=1)
+    angle = (np.arctan2(dy,dx)*(16/np.pi))%16
+    a = np.rint(angle).astype(np.int32)%16
+    hist = np.empty((4,256))
+    for j,offset in enumerate((3,6,10,16)):
+        k = ahead(offset)
+        hist[j] = np.bincount((16*a+a[k])[keep & keep[k]],minlength=256)
     h = np.sqrt(hist.ravel())
     return h/max(np.linalg.norm(h),1e-9)
 

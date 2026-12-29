@@ -16,7 +16,10 @@ VERSION = "ink1"
 
 
 def patches(image):
-    image = ImageOps.exif_transpose(image).convert("L")
+    if image.getexif().get(274,1) != 1:
+        image = ImageOps.exif_transpose(image)
+    if image.mode!="L" or image.width>2400 or image.height>3000:
+        image = image.convert("L")
     image.thumbnail((2400, 3000))
     gray = np.asarray(image)
     h, w = gray.shape
@@ -28,10 +31,16 @@ def patches(image):
     paper = cv2.morphologyEx(small, cv2.MORPH_CLOSE, np.ones((13,13),np.uint8))
     paper = cv2.resize(cv2.GaussianBlur(paper,(7,7),2), gray.shape[::-1])
     ink = 255 - cv2.divide(gray, np.maximum(paper,1), scale=255)
-    contrast = float(np.percentile(ink,98))
+    # Exact linear quantile from a 256-bin CDF. All counts fit exactly in
+    # float32 at the maximum working resolution of 7.2 million pixels.
+    cdf = cv2.calcHist([ink],[0],None,[256],[0,256]).cumsum()
+    rank = .98*(ink.size-1)
+    lo,hi = np.searchsorted(cdf,[int(rank),int(rank)+1],side="right")
+    contrast = float(lo+(hi-lo)*(rank-int(rank)))
     if contrast<14:
         raise ValueError("Insufficient contrast or blank page")
-    ink = np.clip((ink.astype(np.float32)/contrast-.10)*300,0,255).astype(np.uint8)
+    lut = np.clip((np.arange(256,dtype=np.float32)/contrast-.10)*300,0,255).astype(np.uint8)
+    ink = cv2.LUT(ink,lut)
     # Estimate a working character scale from connected components.
     _,_,stats,_ = cv2.connectedComponentsWithStats((ink>110).astype(np.uint8))
     _,_,width,height,area = stats[1:].T
@@ -42,17 +51,27 @@ def patches(image):
     factor = min(factor, 3400/max(ink.shape))
     ink = cv2.resize(ink, None, fx=factor, fy=factor,
                      interpolation=cv2.INTER_AREA if factor<1 else cv2.INTER_LINEAR)
-    candidates = []
-    for y in range(0, ink.shape[0]-SIZE+1, SIZE//2):
-        for x in range(0, ink.shape[1]-SIZE+1, SIZE//2):
-            tile = ink[y:y+SIZE,x:x+SIZE]
-            mask = tile>110
-            if .045 < mask.mean() < .43 and mask.any(0).mean()>.48:
-                candidates.append(tile)
-    if len(candidates)<6:
+    return select_tiles(ink)
+
+
+def select_tiles(ink):
+    # Summarize each 64x64 cell once. Each overlapping tile covers four cells.
+    step = SIZE//2
+    nr,nc = ink.shape[0]//step, ink.shape[1]//step
+    if min(nr,nc)<2:
         raise ValueError("Too few text regions")
-    ids = np.linspace(0,len(candidates)-1,min(N,len(candidates))).round().astype(int)
-    return np.stack([candidates[i] for i in ids])
+    region = ink[:nr*step,:nc*step]
+    mask = cv2.threshold(region,110,1,cv2.THRESH_BINARY)[1]
+    sums = cv2.integral(mask)[::step,::step]
+    density = (sums[2:,2:]-sums[2:,:-2]-sums[:-2,2:]+sums[:-2,:-2])/(SIZE*SIZE)
+    rows = mask.reshape(nr,step,-1).max(axis=1)
+    widths = (rows[1:]|rows[:-1]).reshape(nr-1,nc,step).sum(axis=2)
+    coverage = (widths[:,1:]+widths[:,:-1])/SIZE
+    y,x = np.nonzero((density>.045)&(density<.43)&(coverage>.48))
+    if len(y)<6:
+        raise ValueError("Too few text regions")
+    ids = np.linspace(0,len(y)-1,min(N,len(y))).round().astype(int)
+    return np.stack([ink[i:i+SIZE,j:j+SIZE] for i,j in zip(y[ids]*step,x[ids]*step)])
 
 
 def cache_page(row):
