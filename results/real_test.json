@@ -1,0 +1,86 @@
+{
+  "pages": 98,
+  "seconds": 19.302728323999872,
+  "range": [
+    "129r",
+    "178v"
+  ],
+  "documented": "172v",
+  "fresh_control": "129r-142v",
+  "cnn": {
+    "strongest": "163v",
+    "flagged": [
+      "132v",
+      "134r",
+      "135r",
+      "138v",
+      "140r",
+      "142v",
+      "143v",
+      "146v",
+      "147v",
+      "152v",
+      "155r",
+      "156v",
+      "159v",
+      "163v",
+      "172v"
+    ],
+    "extra": 14,
+    "fresh_control_flags": [
+      "132v",
+      "134r",
+      "135r",
+      "138v",
+      "140r",
+      "141r"
+    ],
+    "pairs": {
+      "same_pairs": 3636,
+      "different_pairs": 1020,
+      "auc": 0.674558877456373,
+      "balanced_accuracy": 0.6425596971461852,
+      "false_switch_rate": 0.46782178217821785,
+      "missed_change_rate": 0.24705882352941178
+    }
+  },
+  "shape": {
+    "strongest": "172v",
+    "flagged": [
+      "172v"
+    ],
+    "extra": 0,
+    "fresh_control_flags": [],
+    "pairs": {
+      "same_pairs": 3636,
+      "different_pairs": 1020,
+      "auc": 0.9559486831036045,
+      "balanced_accuracy": 0.8949475829935934,
+      "false_switch_rate": 0.1806930693069307,
+      "missed_change_rate": 0.029411764705882353
+    }
+  },
+  "joint": {
+    "strongest": "172v",
+    "flagged": [
+      "149v",
+      "152r",
+      "155r",
+      "156r",
+      "159v",
+      "161v",
+      "163v",
+      "172v"
+    ],
+    "extra": 7,
+    "fresh_control_flags": [],
+    "pairs": {
+      "same_pairs": 3636,
+      "different_pairs": 1020,
+      "auc": 0.8689151513190534,
+      "balanced_accuracy": 0.7722464893548179,
+      "false_switch_rate": 0.38393839383938394,
+      "missed_change_rate": 0.07156862745098039
+    }
+  }
+}
