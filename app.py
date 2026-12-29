@@ -10,7 +10,7 @@ from decision import local_scores, scan, sustained
 
 import json
 from fingerprint import contour, fit_combined, strongest
-from inference import features, load_metric
+from inference import features, load_metric, load_quill_metric
 
 st.set_page_config(page_title="Manus | Handwriting study",layout="wide")
 st.markdown("""<style>
@@ -32,11 +32,11 @@ palette = ["#185c59","#a4422c","#574077","#795419","#254b81","#952f59"]
 @st.cache_resource
 def restore(filename,stamp):
     import torch
-    from encoder import Manus, VERSION
+    from encoder import VERSION, build_encoder
     state = torch.load(filename,map_location="cpu",weights_only=True)
     if state["version"]!=VERSION:
         raise ValueError("Preprocessing version mismatch")
-    model = Manus()
+    model = build_encoder(state.get("arch","v1"))
     model.load_state_dict(state["model"])
     return model.eval().to(memory_format=torch.channels_last),state["threshold"],state.get("target","writer")
 
@@ -48,8 +48,9 @@ def order(file):
 def pages(files,fast=False):
     for f in sorted(files,key=order):
         f.seek(0)
+        raw = f.getvalue()
         if f.name.lower().endswith(".pdf"):
-            doc = pdf.PdfDocument(f.getvalue())
+            doc = pdf.PdfDocument(raw)
             try:
                 for i in range(len(doc)):
                     page = doc[i]
@@ -63,10 +64,42 @@ def pages(files,fast=False):
             finally:
                 doc.close()
         else:
-            with Image.open(io.BytesIO(f.getvalue())) as im:
+            with Image.open(io.BytesIO(raw)) as im:
                 for i in range(getattr(im,"n_frames",1)):
                     im.seek(i)
                     yield f"{f.name} / {i+1}",im
+
+
+def fetch_uploaded_page(files, target_index):
+    """Re-open only the single requested page image from uploaded files."""
+    seen = 0
+    for f in sorted(files, key=order):
+        f.seek(0)
+        raw = f.getvalue()
+        if f.name.lower().endswith(".pdf"):
+            doc = pdf.PdfDocument(raw)
+            try:
+                count = len(doc)
+                if target_index < seen + count:
+                    page = doc[target_index - seen]
+                    scale = min(4, LONG_SIDE / max(page.get_size()))
+                    bitmap = page.render(scale=scale, grayscale=True)
+                    try:
+                        return bitmap.to_pil().copy()
+                    finally:
+                        bitmap.close()
+                        page.close()
+                seen += count
+            finally:
+                doc.close()
+        else:
+            with Image.open(io.BytesIO(raw)) as im:
+                count = getattr(im, "n_frames", 1)
+                if target_index < seen + count:
+                    im.seek(target_index - seen)
+                    return im.copy()
+                seen += count
+    raise ValueError(f"Page index {target_index + 1} is no longer available in uploaded files")
 
 
 def letter(i):
@@ -175,7 +208,7 @@ def describe_page(name,tile,model,reference,method,metric):
 @st.cache_data
 def example(filename,stamp,method):
     net,_,_ = restore(filename,stamp)
-    metric = load_metric()
+    metric = load_quill_metric() if method in ("soft_lda","quill_lda") else load_metric()
     with np.load("models/example.npz") as data:
         return [describe_page(name,t,net,None,method,metric) for name,t in zip(data["names"],data["tiles"])]
 
@@ -189,18 +222,28 @@ def clear():
 def extract(image,method):
     if method=="fast":
         return prepare(image)
+    if method in ("quill","soft_lda","quill_lda"):
+        from quill import prepare_adaptive
+        return prepare_adaptive(image)
     from encoder import patches
     return patches(image)
 
 
 def reference_model(groups,model,method):
     examples = []
+    use_fast_render = method in ("fast", "quill", "soft_lda", "quill_lda")
     for files in groups:
         current = []
-        for name,image in pages(files,fast=method=="fast"):
+        for name,image in pages(files,fast=use_fast_render):
             tile = extract(image,method)
             if method=="fast":
                 current.append(signature(tile))
+            elif method=="soft_lda":
+                from quill import soft_orientation
+                current.append(soft_orientation(tile))
+            elif method in ("quill","quill_lda"):
+                from quill import quill_signature
+                current.append(np.asarray(quill_signature(tile), dtype=np.float32))
             else:
                 from encoder import encode
                 current.append(np.r_[encode(model,tile),contour(tile)])
@@ -209,7 +252,7 @@ def reference_model(groups,model,method):
         raise ValueError("Supply an equal number of pages per hand, two or more each.")
     x = np.vstack(examples)
     y = np.repeat([0,1],len(examples[0]))
-    if method=="fast":
+    if use_fast_render:
         return fit_known(x,y)
     return fit_combined(x[:,:128],x[:,128:],y),None
 
@@ -218,11 +261,12 @@ def upload(model,method,metric):
     exts = ["pdf","png","jpg","jpeg","tif","tiff"]
     files = st.file_uploader("Choose scans or PDFs in natural filename order",
                              type=exts,accept_multiple_files=True,on_change=clear)
+    use_fast_render = method in ("fast", "quill", "soft_lda", "quill_lda")
     with st.expander("Optional · Compare two known hands"):
         st.write("Add equally sized sets of separate reference pages. Use at least two per hand. "
                  "A classifier assigns each page to one of those two hands, even "
                  "if a third hand is present.")
-        if method=="fast":
+        if use_fast_render:
             st.caption("With four or more pages per hand, you can also try a timeline threshold "
                        "estimated from the references in Detection settings.")
         refs = [col.file_uploader("Hand "+c,type=exts,accept_multiple_files=True,on_change=clear)
@@ -236,7 +280,7 @@ def upload(model,method,metric):
             if any(refs):
                 status.text("Learning from references…")
                 reference,cutoff = reference_model(refs,model,method)
-            for name,image in pages(files,fast=method=="fast"):
+            for name,image in pages(files,fast=use_fast_render):
                 status.text(f"Reading page {len(items)+1}  ·  {name}")
                 try:
                     tile = extract(image,method)
@@ -255,7 +299,7 @@ def upload(model,method,metric):
             st.session_state.reference_limit = cutoff
     if "study" not in st.session_state:
         st.stop()
-    return st.session_state.study
+    return st.session_state.study, files
 
 
 if mode=="Beowulf study":
@@ -277,33 +321,56 @@ else:
     st.write("Use one page per image or PDF page. Processing stays on the machine running Manus.")
 
 
+has_quill_lda = Path("models/quill_metric.npz").is_file()
 methods = {"shape":"Stroke contours"}
+if has_quill_lda:
+    methods["soft_lda"] = "Soft-Scharr LDA"
+    methods["quill_lda"] = "Quill-Hinge LDA"
+else:
+    methods["quill"] = "Quill-Hinge"
 if mode=="Your scans":
     methods["fast"] = "Fast contours"
 methods.update(joint="Combined",cnn="Original CNN")
 metric = {}
 if path.resolve()==Path("models/catmus.pt").resolve():
-    method = st.radio("Page comparison",list(methods),format_func=methods.get,
-                      index=1 if mode=="Sample pages" else 0,horizontal=True,
+    method_keys = list(methods)
+    default_idx = method_keys.index("joint") if mode=="Sample pages" else 0
+    method = st.radio("Page comparison",method_keys,format_func=methods.get,
+                      index=default_idx,horizontal=True,
                       key="method_"+mode,on_change=clear)
 
     st.caption({
         "shape":"Normalizes writing size before comparing how ink edges turn.",
+        "soft_lda":"64-D grayscale Scharr orientation with OOF-calibrated LDA (no CNN, adaptive crop).",
+        "quill_lda":"Contour hinge, quill width, soft Scharr, and run lengths with OOF-calibrated LDA (no CNN).",
+        "quill":"Quill-angle width, contour hinge turns, and soft grayscale edges on an adaptive crop.",
         "fast":"For full-page scans at a consistent scale. Uses smaller images and skips the CNN. "
                "Switch to Stroke contours for small crops or changes in magnification.",
-        "joint":"Combines contours with the CNN. Best on the comparison across 17 additional books.",
+        "joint":"Combines contours with the CNN. Best of the original modes across 17 additional books.",
         "cnn":"Original model used in the Beowulf study. Trained to compare books."
     }[method])
 else:
     method = "cnn"
 if method=="fast":
     model,target = None,"book"
-    base = json.loads(Path("models/fast.json").read_text())["threshold"]
+    fast_cfg = Path("models/fast.json")
+    if not fast_cfg.is_file():
+        st.error("Could not find models/fast.json for Fast contours calibration.")
+        st.stop()
+    base = json.loads(fast_cfg.read_text())["threshold"]
+elif method=="quill":
+    model,target,base = None,"book",None
+elif method in ("soft_lda","quill_lda"):
+    model,target = None,"book"
+    metric = load_quill_metric()
+    key_prefix = "soft" if method=="soft_lda" else "quill"
+    base = float(metric[f"{key_prefix}_threshold"])
 else:
     model,base,target = restore(str(path),stamp)
     if method!="cnn":
         metric = load_metric()
         base = float(metric[method])
+uploaded_files = None
 if mode=="Sample pages":
     items = example(str(path),stamp,method)
 else:
@@ -311,14 +378,16 @@ else:
     if st.session_state.get("active_model")!=identity:
         clear()
         st.session_state.active_model = identity
-    items = upload(model,method,metric)
+    items,uploaded_files = upload(model,method,metric)
 
 n = len(items)
 z = np.stack([row[1] for row in items])
 known = items[0][3] is not None
 custom = False
+use_whiten = False
+threshold_source = "model"
 with st.expander("Detection settings"):
-    if known and method=="fast":
+    if known and method in ("fast","quill","soft_lda","quill_lda"):
         cutoff = st.session_state.get("reference_limit")
         if cutoff is None:
             st.caption("A custom threshold needs four or more distinct pages per hand "
@@ -329,25 +398,74 @@ with st.expander("Detection settings"):
                                       "from the pages under study. Reference matches stay the same.")
             if custom:
                 base = cutoff
-    smooth = st.checkbox("Prefer sustained changes",help="Experimental. Compare whole runs and penalize extra boundaries. Short changes may be missed.")
-    factor = st.slider("Threshold multiplier",.5,1.5,1.,.05,
-                       help="Higher values require a larger difference.")
+                threshold_source = "references"
+    detector_choices = ["Local","Sustained","Adaptive (PELT / MMD)"]
+    default_det = 2 if method=="quill" else 0
+    detector = st.radio(
+        "Detector",
+        detector_choices,
+        index=default_det,
+        horizontal=True,
+        key=f"detector_{mode}_{method}",
+    )
+    if detector=="Adaptive (PELT / MMD)":
+        use_whiten = st.checkbox(
+            "Whiten within book",
+            value=False,
+            help="Reduce shared manuscript bias before adaptive change-point detection.",
+        )
+    else:
+        factor = st.slider("Threshold multiplier",.5,1.5,1.,.05,
+                           help="Higher values require a larger difference.")
     minimum = st.slider("Minimum run in pages",1,min(n//2,8),2) if n>=4 else 1
-limit = base*factor
-if smooth:
-    signal = local_scores(z)
-    labels = sustained(z,limit,minimum)
-    st.caption("Sustained mode uses whole segments for grouping. Scores below still describe local differences.")
+
+if detector=="Adaptive (PELT / MMD)":
+    from decision import mmd_scores, pelt, whiten_in_book
+    z_det = whiten_in_book(z) if use_whiten and n>=4 else z
+    signal = mmd_scores(z_det, window=min(4, max(1, n//2)))
+    labels,_ = pelt(z_det, threshold=None, minimum=minimum)
+    limit = None
+    threshold_source = "adaptive_pelt"
+    detector_tag = "adaptive"
+    st.caption("Adaptive mode uses PELT change points and MMD² boundary scores without a fixed CATMuS cutoff.")
 else:
-    labels,signal = scan(z,limit,minimum)
+    if base is None:
+        raw_local = local_scores(z)
+        active = raw_local[1:] if n>1 else raw_local
+        med = float(np.median(active)) if len(active) else 0.0
+        mad = float(np.median(np.abs(active-med))) if len(active) else 0.0
+        base = max(med + 2.5*1.4826*mad, med*1.5, 1e-4)
+        threshold_source = "adaptive_mad"
+        st.caption(
+            f"Quill-Hinge has no pre-fitted CATMuS threshold; using an adaptive cutoff "
+            f"(median + 2.5 × MAD = {base:.3f}). Select Adaptive (PELT / MMD) for best results."
+        )
+    limit = base*factor
+    if detector=="Sustained":
+        signal = local_scores(z)
+        labels = sustained(z,limit,minimum)
+        detector_tag = "sustained"
+        st.caption("Sustained mode uses whole segments for grouping. Scores below still describe local differences.")
+    else:
+        labels,signal = scan(z,limit,minimum)
+        detector_tag = "local"
 if known:
-    source = "fast contours" if method=="fast" else "both CNN and contour features"
+    source = (
+        "fast contours" if method=="fast"
+        else "soft Scharr orientation" if method=="soft_lda"
+        else "quill-hinge features" if method in ("quill","quill_lda")
+        else "both CNN and contour features"
+    )
     st.caption(f"Reference A and B follow your examples using {source}. Timeline letters are assigned independently.")
 cuts = band(labels)
 st.caption("  ·  ".join(f"{letter(int(labels[a]))}   pp. {a+1}–{b}"
                         for a,b in zip([0]+cuts,cuts+[n])))
 if target=="book":
-    origin = "Reference calibration" if custom else "CATMuS calibration"
+    origin = (
+        "Reference calibration" if custom
+        else "Adaptive variance calibration" if threshold_source in ("adaptive_pelt","adaptive_mad")
+        else "CATMuS calibration"
+    )
     st.caption(f"{origin} · a change can reflect ink, layout or "
                "image quality. Group letters are visual hypotheses.")
 if not cuts:
@@ -363,9 +481,35 @@ for col,j in zip(st.columns(2),[i-1,i]):
     if known:
         col.write("Reference match **"+("B" if margin>0 else "A")+"**")
     col.text(name.replace("data/train/paris-bnf-","BnF · "))
-st.write(f"Boundary score **{signal[i]:.3f}**　 /　 threshold **{limit:.3f}**")
+if limit is None:
+    st.write(f"Boundary score (MMD²) **{signal[i]:.3f}**　 /　 threshold **auto (PELT)**")
+else:
+    st.write(f"Boundary score **{signal[i]:.3f}**　 /　 threshold **{limit:.3f}**")
 st.caption("The score combines adjacent and neighborhood distances. Compare scores only within one mode. Angle and spacing are "
            "measured on the six displayed crops. Gaps can fall inside letters.")
+if mode=="Your scans" and uploaded_files:
+    if st.button("Locate exact transition line"):
+        try:
+            from quill import extract_lines, line_handover, normalize_ink
+            raw_page = fetch_uploaded_page(uploaded_files, i)
+            ink = normalize_ink(raw_page)
+            lines = extract_lines(ink)
+            res = line_handover(lines)
+            kept = res.get("kept")
+            kept_info = len(kept) if hasattr(kept, "__len__") else kept
+            if res.get("index") is None:
+                st.info(
+                    f"Not enough usable lines on page {i+1} to locate an intra-page handover "
+                    f"(kept {kept_info} of {len(lines)} detected lines)."
+                )
+            else:
+                st.write(
+                    f"Strongest within-page transition on page **{i+1}** around line "
+                    f"**{int(res['index'])+1}** of **{len(lines)}** detected lines "
+                    f"(kept {kept_info})."
+                )
+        except ValueError as err:
+            st.warning(f"Could not locate transition line on page {i+1}: {err}")
 if n>=8:
     if st.button("Locate the strongest single split"):
         best = strongest(z,permutations=0)
@@ -378,8 +522,8 @@ output = io.StringIO()
 writer = csv.writer(output)
 writer.writerow(["page","group","local_score","threshold","candidate","minimum_run","detector","representation","reference","threshold_source"])
 for j in range(n):
-    writer.writerow([j+1,letter(int(labels[j])),float(signal[j]) if j else "",limit,j in cuts,minimum,"sustained" if smooth else "local",method,
-                     ("B" if items[j][3]>0 else "A") if known else "","references" if custom else "model"])
+    writer.writerow([j+1,letter(int(labels[j])),float(signal[j]) if j else "",limit if limit is not None else "",j in cuts,minimum,detector_tag,method,
+                     ("B" if items[j][3]>0 else "A") if known else "",threshold_source])
 st.download_button("Export timeline",output.getvalue(),"manus.csv","text/csv")
 if mode=="Sample pages":
     st.caption("Normalized excerpts from BnF Espagnol 256 and NAF 6213 via "
