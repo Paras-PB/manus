@@ -4,9 +4,8 @@ from pathlib import Path
 import numpy as np
 import pypdfium2 as pdf
 import streamlit as st
-import torch
 from PIL import Image
-from encoder import Manus, VERSION, encode, patches
+from fast_contour import LONG_SIDE, fit_known, prepare, signature
 from decision import local_scores, scan, sustained
 
 import json
@@ -32,6 +31,8 @@ palette = ["#185c59","#a4422c","#574077","#795419","#254b81","#952f59"]
 
 @st.cache_resource
 def restore(filename,stamp):
+    import torch
+    from encoder import Manus, VERSION
     state = torch.load(filename,map_location="cpu",weights_only=True)
     if state["version"]!=VERSION:
         raise ValueError("Preprocessing version mismatch")
@@ -44,7 +45,7 @@ def order(file):
     return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)",file.name.lower())]
 
 
-def pages(files):
+def pages(files,fast=False):
     for f in sorted(files,key=order):
         f.seek(0)
         if f.name.lower().endswith(".pdf"):
@@ -52,8 +53,8 @@ def pages(files):
             try:
                 for i in range(len(doc)):
                     page = doc[i]
-                    scale = min(4,2900/max(page.get_size()))
-                    bitmap = page.render(scale=scale)
+                    scale = min(4,(LONG_SIDE if fast else 2900)/max(page.get_size()))
+                    bitmap = page.render(scale=scale,grayscale=fast)
                     try:
                         yield f"{f.name} / {i+1}",bitmap.to_pil()
                     finally:
@@ -91,9 +92,12 @@ def measures(tiles):
     return f"Dominant edge tangent {angle:.1f}° · median horizontal ink gap {gap}"
 
 
-def strip(tiles):
+def samples(tiles):
     # Show six evenly distributed crops in spatial reading order.
-    a = tiles[np.linspace(0,len(tiles)-1,6).astype(int)]
+    return tiles[np.linspace(0,len(tiles)-1,6).astype(int)]
+
+
+def strip(a):
     return 255-np.vstack([np.hstack(a[:3]),np.hstack(a[3:])])
 
 
@@ -149,7 +153,7 @@ def describe_page(name,tile,model,reference,method,metric):
     if reference is not None:
         w,b = reference
         match = float(descriptor@w+b)
-    return name,code,strip(tile),measures(tile),match
+    return name,code,samples(tile),match
 
 
 @st.cache_data
@@ -162,21 +166,36 @@ def example(filename,stamp,method):
 
 def clear():
     st.session_state.pop("study",None)
+    st.session_state.pop("reference_limit",None)
+    st.session_state.pop("use_reference_limit",None)
 
 
-def reference_model(groups,model):
+def extract(image,method):
+    if method=="fast":
+        return prepare(image)
+    from encoder import patches
+    return patches(image)
+
+
+def reference_model(groups,model,method):
     examples = []
     for files in groups:
         current = []
-        for name,image in pages(files):
-            tile = patches(image)
-            current.append(np.r_[encode(model,tile),contour(tile)])
+        for name,image in pages(files,fast=method=="fast"):
+            tile = extract(image,method)
+            if method=="fast":
+                current.append(signature(tile))
+            else:
+                from encoder import encode
+                current.append(np.r_[encode(model,tile),contour(tile)])
         examples.append(current)
     if len(examples[0])!=len(examples[1]) or len(examples[0])<2:
         raise ValueError("Supply an equal number of pages per hand, two or more each.")
     x = np.vstack(examples)
     y = np.repeat([0,1],len(examples[0]))
-    return fit_combined(x[:,:128],x[:,128:],y)
+    if method=="fast":
+        return fit_known(x,y)
+    return fit_combined(x[:,:128],x[:,128:],y),None
 
 
 def upload(model,method,metric):
@@ -185,8 +204,11 @@ def upload(model,method,metric):
                              type=exts,accept_multiple_files=True,on_change=clear)
     with st.expander("Optional · Compare two known hands"):
         st.write("Add equally sized sets of separate reference pages. Use at least two per hand. "
-                 "Every target page will be assigned to the nearer of these two hands, even "
+                 "A classifier assigns each page to one of those two hands, even "
                  "if a third hand is present.")
+        if method=="fast":
+            st.caption("With four or more pages per hand, you can also try a timeline threshold "
+                       "estimated from the references in Detection settings.")
         refs = [col.file_uploader("Hand "+c,type=exts,accept_multiple_files=True,on_change=clear)
                 for col,c in zip(st.columns(2),"AB")]
     if files and st.button("Read manuscript",type="primary"):
@@ -194,14 +216,14 @@ def upload(model,method,metric):
         status = st.empty()
         items = []
         try:
-            reference = None
+            reference = cutoff = None
             if any(refs):
                 status.text("Learning from references…")
-                reference = reference_model(refs,model)
-            for name,image in pages(files):
+                reference,cutoff = reference_model(refs,model,method)
+            for name,image in pages(files,fast=method=="fast"):
                 status.text(f"Reading page {len(items)+1}  ·  {name}")
                 try:
-                    tile = patches(image)
+                    tile = extract(image,method)
                 except ValueError as e:
                     raise ValueError(f"{name} · {e}. Remove this page or supply a clearer crop.") from e
                 items.append(describe_page(name,tile,model,reference,method,metric))
@@ -214,6 +236,7 @@ def upload(model,method,metric):
             st.info("Add a second page to compare handwriting.")
         else:
             st.session_state.study = items
+            st.session_state.reference_limit = cutoff
     if "study" not in st.session_state:
         st.stop()
     return st.session_state.study
@@ -229,7 +252,7 @@ if not path.is_file():
     st.error(f"Could not find {path}. Check MANUS_MODEL.")
     st.stop()
 stamp = path.stat().st_mtime_ns
-model,base,target = restore(str(path),stamp)
+
 if mode=="Sample pages":
     st.write("Eight pages from two medieval books, arranged to switch at pages 3 and 7. "
              "Compare the normalized writing on either side of each transition.")
@@ -238,22 +261,33 @@ else:
     st.write("Use one page per image or PDF page. Processing stays on the machine running Manus.")
 
 
-methods = {"shape":"Stroke contours","joint":"Combined","cnn":"Original CNN"}
+methods = {"shape":"Stroke contours"}
+if mode=="Your scans":
+    methods["fast"] = "Fast contours"
+methods.update(joint="Combined",cnn="Original CNN")
 metric = {}
 if path.resolve()==Path("models/catmus.pt").resolve():
-    metric = load_metric()
     method = st.radio("Page comparison",list(methods),format_func=methods.get,
                       index=1 if mode=="Sample pages" else 0,horizontal=True,
                       key="method_"+mode,on_change=clear)
-    if method!="cnn":
-        base = float(metric[method])
+
     st.caption({
-        "shape":"Fastest for a single volume. Compares changes in stroke direction along ink edges.",
+        "shape":"Normalizes writing size before comparing how ink edges turn.",
+        "fast":"For full-page scans at a consistent scale. Uses smaller images and skips the CNN. "
+               "Switch to Stroke contours for small crops or changes in magnification.",
         "joint":"Combines contours with the CNN. Best on the comparison across 17 additional books.",
         "cnn":"Original model used in the Beowulf study. Trained to compare books."
     }[method])
 else:
     method = "cnn"
+if method=="fast":
+    model,target = None,"book"
+    base = json.loads(Path("models/fast.json").read_text())["threshold"]
+else:
+    model,base,target = restore(str(path),stamp)
+    if method!="cnn":
+        metric = load_metric()
+        base = float(metric[method])
 if mode=="Sample pages":
     items = example(str(path),stamp,method)
 else:
@@ -265,7 +299,20 @@ else:
 
 n = len(items)
 z = np.stack([row[1] for row in items])
+known = items[0][3] is not None
+custom = False
 with st.expander("Detection settings"):
+    if known and method=="fast":
+        cutoff = st.session_state.get("reference_limit")
+        if cutoff is None:
+            st.caption("A custom threshold needs four or more distinct pages per hand "
+                       "with enough separation between hands.")
+        else:
+            custom = st.checkbox(f"Use reference threshold ({cutoff:.4f})",key="use_reference_limit",
+                                 help="Experimental. This can miss changes when the samples differ "
+                                      "from the pages under study. Reference matches stay the same.")
+            if custom:
+                base = cutoff
     smooth = st.checkbox("Prefer sustained changes",help="Experimental. Compare whole runs and penalize extra boundaries. Short changes may be missed.")
     factor = st.slider("Threshold multiplier",.5,1.5,1.,.05,
                        help="Higher values require a larger difference.")
@@ -277,14 +324,15 @@ if smooth:
     st.caption("Sustained mode uses whole segments for grouping. Scores below still describe local differences.")
 else:
     labels,signal = scan(z,limit,minimum)
-known = items[0][4] is not None
 if known:
-    st.caption("Timeline groups and reference matches use independent labels. Reference fitting always uses both CNN and contour features.")
+    source = "fast contours" if method=="fast" else "both CNN and contour features"
+    st.caption(f"Reference A and B follow your examples using {source}. Timeline letters are assigned independently.")
 cuts = band(labels)
 st.caption("  ·  ".join(f"{letter(int(labels[a]))}   pp. {a+1}–{b}"
                         for a,b in zip([0]+cuts,cuts+[n])))
 if target=="book":
-    st.caption("CATMuS calibration · a change can reflect ink, layout or "
+    origin = "Reference calibration" if custom else "CATMuS calibration"
+    st.caption(f"{origin} · a change can reflect ink, layout or "
                "image quality. Group letters are visual hypotheses.")
 if not cuts:
     st.info("No transition flagged with these settings. Inspect any adjacent pair below.")
@@ -292,16 +340,16 @@ options = cuts+[i for i in range(1,n) if i not in cuts]
 i = st.selectbox("Compare adjacent pages",options,format_func=lambda j:
                  f"{j} → {j+1}"+("   ·   flagged" if j in cuts else ""))
 for col,j in zip(st.columns(2),[i-1,i]):
-    name,_,image,stats,margin = items[j]
+    name,_,crops,margin = items[j]
     col.subheader(f"Page {j+1}  ·  {letter(int(labels[j]))}")
-    col.image(image,width="stretch")
-    col.caption(stats)
+    col.image(strip(crops),width="stretch")
+    col.caption(measures(crops))
     if known:
         col.write("Reference match **"+("B" if margin>0 else "A")+"**")
     col.text(name.replace("data/train/paris-bnf-","BnF · "))
 st.write(f"Boundary score **{signal[i]:.3f}**　 /　 threshold **{limit:.3f}**")
 st.caption("The score combines adjacent and neighborhood distances. Compare scores only within one mode. Angle and spacing are "
-           "independent measurements of image edges and gaps, including gaps inside letters.")
+           "measured on the six displayed crops. Gaps can fall inside letters.")
 if n>=8:
     if st.button("Locate the strongest single split"):
         best = strongest(z,permutations=0)
@@ -309,13 +357,13 @@ if n>=8:
                  "Even a single hand can produce a strongest split.")
 if known:
     st.subheader("Reference classification")
-    band(np.array([int(r[4]>0) for r in items]))
+    band(np.array([int(r[3]>0) for r in items]))
 output = io.StringIO()
 writer = csv.writer(output)
-writer.writerow(["page","group","local_score","threshold","candidate","minimum_run","detector","representation","reference"])
+writer.writerow(["page","group","local_score","threshold","candidate","minimum_run","detector","representation","reference","threshold_source"])
 for j in range(n):
     writer.writerow([j+1,letter(int(labels[j])),float(signal[j]) if j else "",limit,j in cuts,minimum,"sustained" if smooth else "local",method,
-                     ("B" if items[j][4]>0 else "A") if known else ""])
+                     ("B" if items[j][3]>0 else "A") if known else "","references" if custom else "model"])
 st.download_button("Export timeline",output.getvalue(),"manus.csv","text/csv")
 if mode=="Sample pages":
     st.caption("Normalized excerpts from BnF Espagnol 256 and NAF 6213 via "
