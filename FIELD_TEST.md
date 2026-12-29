@@ -14,3 +14,11 @@ For each panel report all distinct within- and across-group page pairs with the 
 ## Frozen candidate
 
 Use grayscale JPEG draft decoding when possible and fit the long side to 1,024 pixels, with at most 1.6× upsampling. Divide out the paper estimate and use a centered non-overlapping 128-pixel grid. Keep every region that passes text-density and horizontal coverage filters. Use the existing four-distance angle descriptor without angle smoothing. Select this setting for speed and performance on the previously inspected Beowulf sequence after exploring sizes from 1,024 to 1,792 and smoothing. The smallest resolution was not the most accurate on the seven validation books. Calibrate its own threshold on those books with calibrate_fast.py. No CNN fitting or writer reference pages are involved.
+
+## Follow-up with labelled reference pages
+
+The fixed-cutoff test above has now been scored. It found perfect ordering of the two later copies by distance, yet a high false difference rate. This motivated a **separate** supervised test. Retain the frozen descriptor. Use the first four and, separately, all 24 previously scored sides per copyist as references. Evaluate on images 25–48 of each transcript in edition order, specified in panels.json before measuring them. These are new pages from the same documents and hands.
+
+Fit the existing ridge classifier to the fast signatures and separately choose the distance cutoff maximizing balanced accuracy over distinct reference pairs. Require four pages per hand for the cutoff and reject duplicate signatures. Fall back to the validation cutoff if the references are uninformative. On the 48 new pages report the original and fast fixed cutoffs, the two fitted fast cutoffs, within-run flags and forced A/B page matches. Do not fit on target pages. Do not join the documents. These controls cannot measure true boundary recall.
+
+Also run an exploratory cross-text check with 144–149 and 185–190 from Beowulf as reference folios (both sides, 12 per hand), using the first four and all 12 sides per hand. The previously scored Alexander and Judith panels are the targets. No test here involves new medieval writers.

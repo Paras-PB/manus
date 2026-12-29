@@ -68,3 +68,24 @@ def signature(tiles):
     if np.linalg.norm(code)<.99:
         raise ValueError("Insufficient stroke evidence")
     return code
+
+
+def fit_known(x,y):
+    """Fit a forced A/B readout and an optional cutoff on separate references."""
+    from decision import calibrate
+    from fingerprint import fit_reference
+
+    x = np.asarray(x,dtype=np.float32)
+    y = np.asarray(y)
+    if x.ndim!=2 or len(x)!=len(y) or len(x)<4 or not np.isfinite(x).all():
+        raise ValueError("Supply at least two usable pages per hand")
+    if len(np.unique(x,axis=0))!=len(x):
+        raise ValueError("Duplicate reference signatures. Use distinct pages for each hand")
+    classifier = fit_reference(x,y)
+    if len(y)<8:
+        return classifier,None
+    i,j = np.triu_indices(len(y),1)
+    cutoff,accuracy = calibrate((1-x@x.T)[i,j],y[i]!=y[j])
+    if accuracy<=.5 or not 0<cutoff<1:
+        return classifier,None
+    return classifier,cutoff
