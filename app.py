@@ -11,6 +11,7 @@ from decision import scan, sustained
 
 import json
 from fingerprint import contour, fit_combined, strongest
+from inference import features, load_metric
 
 st.set_page_config(page_title="Manus | Handwriting study",layout="wide")
 st.markdown("""<style>
@@ -36,7 +37,7 @@ def restore(filename,stamp):
         raise ValueError("Preprocessing version mismatch")
     model = Manus()
     model.load_state_dict(state["model"])
-    return model.eval(),state["threshold"],state.get("target","writer")
+    return model.eval().to(memory_format=torch.channels_last),state["threshold"],state.get("target","writer")
 
 
 def order(file):
@@ -76,18 +77,17 @@ def measures(tiles):
     import cv2
     mask = tiles>110
     histogram = np.zeros(12)
-    gaps = []
-    for t,m in zip(tiles,mask):
+    # Differences of consecutive ink positions within each row give horizontal gaps.
+    rows,cols = np.nonzero(mask[:,::4,:].reshape(-1,tiles.shape[2]))
+    gaps = np.diff(cols)-1
+    gaps = gaps[(np.diff(rows)==0)&(gaps>=2)&(gaps<40)]
+    for t in tiles:
         x = cv2.Sobel(t,cv2.CV_32F,1,0)
         y = cv2.Sobel(t,cv2.CV_32F,0,1)
         direction = (np.arctan2(y,x)+np.pi/2)%np.pi
         histogram += np.histogram(direction,12,(0,np.pi),weights=np.hypot(x,y))[0]
-        for line in m[::4]:
-            ids = np.flatnonzero(line)
-            spaces = np.diff(ids)-1
-            gaps.extend(spaces[(spaces>=2)&(spaces<40)])
     angle = (histogram.argmax()+.5)*15
-    gap = f"{np.median(gaps):.1f} px" if gaps else "unavailable"
+    gap = f"{np.median(gaps):.1f} px" if len(gaps) else "unavailable"
     return f"Dominant edge tangent {angle:.1f}° · median horizontal ink gap {gap}"
 
 
@@ -143,20 +143,21 @@ def case_study():
     st.link_button("Open Electronic Beowulf ↗","https://ebeowulf.uky.edu/eBeowulf/CD/main.html")
 
 
-def describe_page(name,tile,model,reference):
-    code = encode(model,tile)
+def describe_page(name,tile,model,reference,method,metric):
+    code,descriptor = features(tile,model,method,metric,reference is not None)
     match = None
     if reference is not None:
         w,b = reference
-        match = float(np.r_[code,contour(tile)]@w+b)
+        match = float(descriptor@w+b)
     return name,code,strip(tile),measures(tile),match
 
 
 @st.cache_data
-def example(filename,stamp):
+def example(filename,stamp,method):
     net,_,_ = restore(filename,stamp)
+    metric = load_metric()
     with np.load("models/example.npz") as data:
-        return [describe_page(name,t,net,None) for name,t in zip(data["names"],data["tiles"])]
+        return [describe_page(name,t,net,None,method,metric) for name,t in zip(data["names"],data["tiles"])]
 
 
 def clear():
@@ -178,7 +179,7 @@ def reference_model(groups,model):
     return fit_combined(x[:,:128],x[:,128:],y)
 
 
-def upload(model):
+def upload(model,method,metric):
     exts = ["pdf","png","jpg","jpeg","tif","tiff"]
     files = st.file_uploader("Choose scans or PDFs in natural filename order",
                              type=exts,accept_multiple_files=True,on_change=clear)
@@ -203,7 +204,7 @@ def upload(model):
                     tile = patches(image)
                 except ValueError as e:
                     raise ValueError(f"{name} · {e}. Remove this page or supply a clearer crop.") from e
-                items.append(describe_page(name,tile,model,reference))
+                items.append(describe_page(name,tile,model,reference,method,metric))
         except Exception as error:
             st.error(f"Could not analyze the scans. {error}")
             st.stop()
@@ -232,10 +233,35 @@ model,base,target = restore(str(path),stamp)
 if mode=="Sample pages":
     st.write("Eight pages from two medieval books, arranged to switch at pages 3 and 7. "
              "Compare the normalized writing on either side of each transition.")
-    items = example(str(path),stamp)
+
 else:
     st.write("Use one page per image or PDF page. Processing stays on the machine running Manus.")
-    items = upload(model)
+
+
+methods = {"shape":"Stroke contours","joint":"Combined","cnn":"Original CNN"}
+metric = {}
+if path.resolve()==Path("models/catmus.pt").resolve():
+    metric = load_metric()
+    method = st.radio("Page comparison",list(methods),format_func=methods.get,
+                      index=1 if mode=="Sample pages" else 0,horizontal=True,
+                      key="method_"+mode,on_change=clear)
+    if method!="cnn":
+        base = float(metric[method])
+    st.caption({
+        "shape":"Fastest for a single volume. Compares changes in stroke direction along ink edges.",
+        "joint":"Combines contours with the CNN. Best on the comparison across 17 additional books.",
+        "cnn":"Original model used in the Beowulf study. Trained to compare books."
+    }[method])
+else:
+    method = "cnn"
+if mode=="Sample pages":
+    items = example(str(path),stamp,method)
+else:
+    identity = (str(path),stamp,method)
+    if st.session_state.get("active_model")!=identity:
+        clear()
+        st.session_state.active_model = identity
+    items = upload(model,method,metric)
 
 n = len(items)
 z = np.stack([row[1] for row in items])
@@ -251,12 +277,12 @@ if smooth:
     st.caption("Sustained mode uses whole segments for grouping. Scores below still describe local differences.")
 known = items[0][4] is not None
 if known:
-    st.caption("CNN groups and reference matches are independent. The timeline shows CNN groups.")
+    st.caption("Timeline groups and reference matches use independent labels. Reference fitting always uses both CNN and contour features.")
 cuts = band(labels)
 st.caption("  ·  ".join(f"{letter(int(labels[a]))}   pp. {a+1}–{b}"
                         for a,b in zip([0]+cuts,cuts+[n])))
 if target=="book":
-    st.caption("CATMuS model · trained to compare books. A change can reflect ink, layout or "
+    st.caption("CATMuS calibration · a change can reflect ink, layout or "
                "image quality. Group letters are visual hypotheses.")
 if not cuts:
     st.info("No transition flagged with these settings. Inspect any adjacent pair below.")
@@ -272,7 +298,7 @@ for col,j in zip(st.columns(2),[i-1,i]):
         col.write("Reference match **"+("B" if margin>0 else "A")+"**")
     col.text(name.replace("data/train/paris-bnf-","BnF · "))
 st.write(f"Boundary score **{signal[i]:.3f}**　 /　 threshold **{limit:.3f}**")
-st.caption("The score combines adjacent and neighborhood distances. Angle and spacing are "
+st.caption("The score combines adjacent and neighborhood distances. Compare scores only within one mode. Angle and spacing are "
            "independent measurements of image edges and gaps, including gaps inside letters.")
 if n>=8:
     if st.button("Locate the strongest single split"):
@@ -284,9 +310,9 @@ if known:
     band(np.array([int(r[4]>0) for r in items]))
 output = io.StringIO()
 writer = csv.writer(output)
-writer.writerow(["page","group","local_score","threshold","candidate","minimum_run","method","reference"])
+writer.writerow(["page","group","local_score","threshold","candidate","minimum_run","detector","representation","reference"])
 for j in range(n):
-    writer.writerow([j+1,letter(int(labels[j])),float(signal[j]) if j else "",limit,j in cuts,minimum,"sustained" if smooth else "local",
+    writer.writerow([j+1,letter(int(labels[j])),float(signal[j]) if j else "",limit,j in cuts,minimum,"sustained" if smooth else "local",method,
                      ("B" if items[j][4]>0 else "A") if known else ""])
 st.download_button("Export timeline",output.getvalue(),"manus.csv","text/csv")
 if mode=="Sample pages":
