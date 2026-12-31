@@ -16,12 +16,16 @@ VERSION = "ink1"
 
 
 def patches(image):
-    if image.getexif().get(274,1) != 1:
-        image = ImageOps.exif_transpose(image)
-    if image.mode!="L" or image.width>2400 or image.height>3000:
-        image = image.convert("L")
-    image.thumbnail((2400, 3000))
-    gray = np.asarray(image)
+    src = image
+    if src.getexif().get(274,1) != 1:
+        src = ImageOps.exif_transpose(src)
+    if src.mode!="L":
+        src = src.convert("L")
+    if src.width>2400 or src.height>3000:
+        if src is image:
+            src = src.copy()
+        src.thumbnail((2400, 3000))
+    gray = np.asarray(src)
     h, w = gray.shape
     if min(h,w)<160:
         raise ValueError("Image is too small")
@@ -109,17 +113,139 @@ class Manus(nn.Module):
         return F.normalize(z.reshape(b,k,-1).mean(1),dim=1)
 
 
+class GeM(nn.Module):
+    """Generalized Mean pooling computed in float32 for fp16 and zero safety."""
+
+    def __init__(self, p: float = 3.0, eps: float = 1e-6):
+        super().__init__()
+        self.p = nn.Parameter(torch.tensor(float(p)))
+        self.eps = float(eps)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        orig_dtype = x.dtype
+        p = self.p.float().clamp(min=1.0, max=6.0)
+        xf = x.float().clamp(min=self.eps)
+        pooled = F.avg_pool2d(xf.pow(p), (xf.shape[-2], xf.shape[-1])).pow(1.0 / p)
+        return pooled.flatten(1).to(orig_dtype)
+
+
+def _gn(channels: int, groups: int = 8) -> nn.GroupNorm:
+    g = min(groups, channels)
+    while g > 1 and channels % g != 0:
+        g -= 1
+    return nn.GroupNorm(g, channels)
+
+
+class ResBlockGN(nn.Module):
+    def __init__(self, in_ch: int, out_ch: int, stride: int = 1, groups: int = 8):
+        super().__init__()
+        self.conv1 = nn.Conv2d(in_ch, out_ch, 3, stride, 1, bias=False)
+        self.gn1 = _gn(out_ch, groups)
+        self.conv2 = nn.Conv2d(out_ch, out_ch, 3, 1, 1, bias=False)
+        self.gn2 = _gn(out_ch, groups)
+        self.act = nn.SiLU()
+        if stride != 1 or in_ch != out_ch:
+            self.shortcut = nn.Sequential(
+                nn.Conv2d(in_ch, out_ch, 1, stride, bias=False),
+                _gn(out_ch, groups),
+            )
+        else:
+            self.shortcut = nn.Identity()
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        out = self.act(self.gn1(self.conv1(x)))
+        out = self.gn2(self.conv2(out))
+        return self.act(out + self.shortcut(x))
+
+
+class ManusV2(nn.Module):
+    """Residual GroupNorm encoder with multi-scale GeM + std pooling."""
+
+    def __init__(self):
+        super().__init__()
+        self.stem = nn.Sequential(
+            nn.Conv2d(1, 32, 5, 2, 2, bias=False),
+            _gn(32),
+            nn.SiLU(),
+        )
+        self.stage1 = ResBlockGN(32, 48, stride=2)
+        self.stage2 = ResBlockGN(48, 80, stride=2)
+        self.stage3 = ResBlockGN(80, 128, stride=2)
+        self.stage4 = ResBlockGN(128, 160, stride=1)
+        self.stage5 = ResBlockGN(160, 160, stride=1)
+        self.gem2 = GeM()
+        self.gem3 = GeM()
+        self.gem5 = GeM()
+        self.projection = nn.Sequential(
+            nn.LayerNorm((80 + 128 + 160) * 2),
+            nn.Linear((80 + 128 + 160) * 2, 128, bias=False),
+        )
+
+    @staticmethod
+    def _pool(f: torch.Tensor, gem: GeM) -> torch.Tensor:
+        ff = f.float()
+        std = ff.var(dim=(2, 3), correction=0).add(1e-6).sqrt()
+        return torch.cat((gem(ff), std), dim=1)
+
+    def forward_tiles(self, x: torch.Tensor) -> torch.Tensor:
+        b, k = x.shape[:2]
+        t = x.reshape(-1, 1, SIZE, SIZE).float().div(127.5).sub(1.0)
+        if not torch.onnx.is_in_onnx_export():
+            t = t.contiguous(memory_format=torch.channels_last)
+        h = self.stage1(self.stem(t))
+        s2 = self.stage2(h)
+        s3 = self.stage3(s2)
+        s5 = self.stage5(self.stage4(s3))
+        feats = torch.cat(
+            (
+                self._pool(s2, self.gem2),
+                self._pool(s3, self.gem3),
+                self._pool(s5, self.gem5),
+            ),
+            dim=1,
+        )
+        z = self.projection(feats)
+        return F.normalize(z.float(), dim=-1).reshape(b, k, -1)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return F.normalize(self.forward_tiles(x).mean(dim=1), dim=-1)
+
+
+def build_encoder(arch: str = "v1") -> nn.Module:
+    if arch == "v1":
+        return Manus()
+    if arch == "v2":
+        return ManusV2()
+    raise ValueError(f"Unknown encoder architecture: {arch!r}")
+
+
 @torch.inference_mode()
 def encode(model, tiles):
-    return model(torch.from_numpy(tiles)[None])[0].numpy()
+    device = next(model.parameters()).device
+    x = torch.from_numpy(tiles)[None].to(device, non_blocking=device.type == "cuda")
+    return model(x)[0].detach().cpu().numpy()
 
 
 def augment(tiles, rng):
+    k = min(4, len(tiles))
+    if k < 1:
+        raise ValueError("Need at least one tile to augment")
     batch = []
-    for t in tiles[rng.choice(len(tiles),4,replace=False)]:
-        M = cv2.getRotationMatrix2D((64,64),rng.uniform(-2,2),rng.uniform(.9,1.1))
-        u = cv2.warpAffine(t,M,(SIZE,SIZE),borderMode=cv2.BORDER_REFLECT_101)
-        if rng.random()<.3:
-            u = cv2.GaussianBlur(u,(3,3),rng.uniform(.4,.95))
-        batch.append(cv2.convertScaleAbs(u,alpha=rng.uniform(.8,1.18)))
+    for t in tiles[rng.choice(len(tiles), k, replace=False)]:
+        M = cv2.getRotationMatrix2D((64, 64), rng.uniform(-2.5, 2.5), rng.uniform(0.9, 1.1))
+        u = cv2.warpAffine(t, M, (SIZE, SIZE), borderMode=cv2.BORDER_REFLECT_101)
+        if rng.random() < 0.3:
+            u = cv2.GaussianBlur(u, (3, 3), rng.uniform(0.4, 0.95))
+        u = cv2.convertScaleAbs(
+            u,
+            alpha=rng.uniform(0.8, 1.18),
+            beta=rng.uniform(-10.0, 10.0),
+        )
+        if rng.random() < 0.2:
+            noise = rng.normal(0.0, rng.uniform(2.0, 6.0), size=u.shape)
+            speckles = rng.random(u.shape) < rng.uniform(0.001, 0.004)
+            out = u.astype(np.float32) + noise
+            out[speckles] += rng.uniform(12.0, 35.0, size=int(speckles.sum()))
+            u = np.clip(out, 0, 255).astype(np.uint8)
+        batch.append(u)
     return np.stack(batch)

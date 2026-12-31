@@ -25,4 +25,4 @@ The [fast comparison](FIELD_TEST.md) also uses Alexander’s Letter, Judith and 
 
 ## Uppsala
 
-Mats Dahllöf (2018). [Medieval Book Hand Scribes](https://doi.org/10.5281/zenodo.1202106). Published under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/). No images from this record were used in the bundled weights. Review the record and documentation for applicable research conditions before downloading.
+Mats Dahllöf (2018). [Medieval Book Hand Scribes](https://doi.org/10.5281/zenodo.1202106). Published under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/). No images from this record are distributed here or used in the bundled weights. The multi-hand same-codex benchmark in [results/uppsala_and_pelt.json](../results/uppsala_and_pelt.json) stores numerical results from six St. Gallen manuscripts (`Cod. Sang. 186, 562, 565, 603, 726, and 990`) accessed via e-codices IIIF at 1200 px width. Review the record and documentation for applicable research conditions before downloading.
